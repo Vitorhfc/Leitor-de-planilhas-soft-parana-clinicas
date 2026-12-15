@@ -1,6 +1,7 @@
 import { copyQuiet, copyText } from './clipboard.js';
 import { getLastContact } from './history.js';
 import { resetRequestForms } from './requests.js';
+import { showSnack } from './snackbar.js';
 import { getSheetsToken, getSheetsUrl, hasSheetsSync, sheetsAutoEnabled, state } from './state.js';
 import { $, dateFromInput, isoToday, pad } from './utils.js';
 
@@ -10,6 +11,7 @@ const INTERNAL_TREATMENT_OBS = {
 };
 
 const SEND_TIMEOUT_MS = 20000;
+const SENDING_MSG = '⏳ Enviando para a planilha...';
 
 let timeTouched = false;
 let dateTouched = false;
@@ -24,7 +26,8 @@ export function updateSheetsSendUi() {
   if (btn) btn.hidden = !hasSheetsSync();
 }
 
-// Invalida qualquer envio em andamento (ele não deve mais escrever no status) e libera o botão.
+// Invalida qualquer envio em andamento (ele não deve mais mexer no status/botão do cliente novo) e libera o botão.
+// O aviso final (snackbar) do envio antigo continua sendo exibido: ele não depende do cliente selecionado.
 function dropPendingSend() {
   sendSeq++;
   genSeq++;
@@ -42,13 +45,14 @@ export async function sendToSheet(payload = lastPayload, note = '') {
   }
 
   const seq = ++sendSeq;
+  const empresa = payload.empresa || 'Registro';
   const token = getSheetsToken();
   const body = token ? { ...payload, token } : payload;
   const btn = $('sendToSheet');
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), SEND_TIMEOUT_MS);
   btn.disabled = true;
-  status.textContent = '⏳ Enviando para a planilha...';
+  status.textContent = SENDING_MSG;
   try {
     // no-cors: a resposta é opaca, então só dá para saber que o pedido saiu (não o retorno do script).
     await fetch(getSheetsUrl(), {
@@ -58,18 +62,23 @@ export async function sendToSheet(payload = lastPayload, note = '') {
       body: JSON.stringify(body),
       signal: ctrl.signal
     });
-    if (seq === sendSeq) status.textContent = `✅ Registro enviado para a aba Relatório!${note ? ` ${note}` : ''}`;
+    showSnack(`✅ ${empresa}: registro enviado para a aba Relatório!${note ? ` ${note}` : ''}`, 'success');
     return true;
   } catch {
-    if (seq === sendSeq) {
-      status.textContent = ctrl.signal.aborted
-        ? '❌ A planilha não respondeu a tempo. Confira a aba Relatório antes de reenviar.'
-        : '❌ Não foi possível enviar para a planilha. Verifique a conexão e o link configurado.';
-    }
+    showSnack(
+      ctrl.signal.aborted
+        ? `❌ ${empresa}: a planilha não respondeu a tempo. Confira a aba Relatório antes de reenviar.`
+        : `❌ ${empresa}: não foi possível enviar para a planilha. Verifique a conexão e o link configurado.`,
+      'error'
+    );
     return false;
   } finally {
     clearTimeout(timer);
-    if (seq === sendSeq) btn.disabled = false;
+    if (seq === sendSeq) {
+      btn.disabled = false;
+      // Só limpa o "Enviando..." se ainda for ele que está no painel (não apaga outra mensagem mais recente).
+      if (status.textContent === SENDING_MSG) status.textContent = '';
+    }
   }
 }
 
@@ -152,9 +161,8 @@ export function generateRecords() {
       sendToSheet(payload, ok ? 'Controle externo já copiado.' : '');
       return;
     }
-    $('recordStatus').textContent = ok
-      ? `${summary} Controle externo já copiado: é só colar. O registro interno use o botão abaixo.`
-      : `${summary} Não foi possível copiar o controle externo automaticamente; use o botão “Copiar linha(s) externa(s)”.`;
+    if (ok) showSnack('✅ Controle externo já copiado: é só colar. Para o registro interno, use o botão abaixo.', 'success');
+    else showSnack('❌ Não foi possível copiar o controle externo automaticamente; use o botão “Copiar linha(s) externa(s)”.', 'error');
   });
 }
 
