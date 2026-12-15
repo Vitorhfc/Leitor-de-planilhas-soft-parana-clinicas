@@ -1,8 +1,21 @@
 import { copyQuiet, copyText } from './clipboard.js';
 import { getLastContact } from './history.js';
 import { resetRequestForms } from './requests.js';
-import { showSnack } from './snackbar.js';
-import { getSheetsToken, getSheetsUrl, hasSheetsSync, sheetsAutoEnabled, state } from './state.js';
+import { showSnackbar } from './snackbar.js';
+import {
+  externalAutoEnabled,
+  getExternalSheet,
+  getExternalToken,
+  getExternalUrl,
+  getSheetsToken,
+  getSheetsUrl,
+  hasAnySheetsSync,
+  hasExternalSync,
+  hasSheetsSync,
+  internalAutoEnabled,
+  sheetsAutoEnabled,
+  state
+} from './state.js';
 import { $, dateFromInput, isoToday, pad } from './utils.js';
 
 const INTERNAL_TREATMENT_OBS = {
@@ -10,77 +23,126 @@ const INTERNAL_TREATMENT_OBS = {
   '9 - SOLICITAÇÃO DE PARCELAMENTO': 'SOLICITAÇÃO DE PARCELAMENTO'
 };
 
-const SEND_TIMEOUT_MS = 20000;
-const SENDING_MSG = '⏳ Enviando para a planilha...';
+const SEND_TIMEOUT_MS = 30000;
 
 let timeTouched = false;
 let dateTouched = false;
-// Último registro gerado (colunas B a F da aba Relatório); é o que o botão manual reenvia.
-let lastPayload = null;
+// Últimos registros gerados (interno: aba Relatório; externo: um por boleto); é o que o botão manual reenvia.
+let lastPayloads = null;
 let sendSeq = 0;
 let genSeq = 0;
 
-// Botão manual só aparece com um link válido salvo.
+/* #region Envio para as planilhas (um destino = uma tabela = um botão e um snackbar próprios) */
+const TARGETS = {
+  externo: {
+    label: 'planilha externa',
+    title: 'Controle externo',
+    buttonId: 'sendExternal',
+    getUrl: getExternalUrl,
+    getToken: getExternalToken,
+    isEnabled: hasExternalSync,
+    isAutoEnabled: externalAutoEnabled
+  },
+  interno: {
+    label: 'planilha interna',
+    title: 'Controle interno',
+    buttonId: 'sendInternal',
+    getUrl: getSheetsUrl,
+    getToken: getSheetsToken,
+    isEnabled: hasSheetsSync,
+    isAutoEnabled: internalAutoEnabled
+  }
+};
+
+// Cada botão só aparece se a planilha dele tiver link válido salvo.
 export function updateSheetsSendUi() {
-  const btn = $('sendToSheet');
-  if (btn) btn.hidden = !hasSheetsSync();
+  Object.values(TARGETS).forEach((target) => {
+    const btn = $(target.buttonId);
+    if (btn) btn.hidden = !target.isEnabled();
+  });
 }
 
-// Invalida qualquer envio em andamento (ele não deve mais mexer no status/botão do cliente novo) e libera o botão.
-// O aviso final (snackbar) do envio antigo continua sendo exibido: ele não depende do cliente selecionado.
+// Invalida qualquer envio em andamento (ele não deve mais escrever no status do cliente novo) e libera os botões.
+// O snackbar do envio antigo continua sendo exibido: ele não depende do cliente selecionado.
 function dropPendingSend() {
-  sendSeq++;
+  Object.values(TARGETS).forEach((target) => {
+    target.seq = (target.seq || 0) + 1;
+    const btn = $(target.buttonId);
+    if (btn) btn.disabled = false;
+  });
   genSeq++;
-  const btn = $('sendToSheet');
-  if (btn) btn.disabled = false;
 }
 
-export async function sendToSheet(payload = lastPayload, note = '') {
-  // Sem link configurado: nenhuma requisição de rede.
-  if (!hasSheetsSync()) return false;
+// no-cors: a resposta é opaca, então só dá para saber que o pedido saiu (não o retorno do script).
+function postTo(target, payload, signal) {
+  const token = target.getToken();
+  return fetch(target.getUrl(), {
+    method: 'POST',
+    mode: 'no-cors',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify(token ? { ...payload, token } : payload),
+    signal
+  });
+}
+
+// O aviso sempre aparece (canto inferior esquerdo) e leva o nome do cliente a que o envio se refere.
+function notify(key, text, type, empresa) {
+  showSnackbar(empresa ? `${empresa}: ${text}` : text, type, { title: TARGETS[key].title });
+}
+
+// Envia para UM destino e mostra o aviso só dele. Retorna true quando o pedido saiu.
+async function sendOne(key, payloads, note = '') {
+  const target = TARGETS[key];
+  if (!target.isEnabled()) return false;
   const status = $('recordStatus');
-  if (!payload) {
+  const btn = $(target.buttonId);
+
+  if (!payloads) {
     status.textContent = 'Gere os registros antes de enviar.';
     return false;
   }
+  const empresa = payloads.interno.empresa;
+  if (!payloads[key]) {
+    notify(key, `Nenhum boleto marcado tem nota; nada foi enviado para a ${target.label}.`, 'warning', empresa);
+    return false;
+  }
 
-  const seq = ++sendSeq;
-  const empresa = payload.empresa || 'Registro';
-  const token = getSheetsToken();
-  const body = token ? { ...payload, token } : payload;
-  const btn = $('sendToSheet');
+  const seq = (target.seq = (target.seq || 0) + 1);
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), SEND_TIMEOUT_MS);
-  btn.disabled = true;
-  status.textContent = SENDING_MSG;
+  if (btn) btn.disabled = true;
+  status.textContent = `⏳ Enviando para a ${target.label}...`;
+
   try {
-    // no-cors: a resposta é opaca, então só dá para saber que o pedido saiu (não o retorno do script).
-    await fetch(getSheetsUrl(), {
-      method: 'POST',
-      mode: 'no-cors',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify(body),
-      signal: ctrl.signal
-    });
-    showSnack(`✅ ${empresa}: registro enviado para a aba Relatório!${note ? ` ${note}` : ''}`, 'success');
+    await postTo(target, payloads[key], ctrl.signal);
+    if (seq === target.seq) status.textContent = `✅ Enviado para a ${target.label}.${note ? ` ${note}` : ''}`;
+    notify(key, `Enviado para a ${target.label}.`, 'success', empresa);
     return true;
   } catch {
-    showSnack(
-      ctrl.signal.aborted
-        ? `❌ ${empresa}: a planilha não respondeu a tempo. Confira a aba Relatório antes de reenviar.`
-        : `❌ ${empresa}: não foi possível enviar para a planilha. Verifique a conexão e o link configurado.`,
-      'error'
-    );
+    const timedOut = ctrl.signal.aborted;
+    const text = timedOut
+      ? `Sem resposta a tempo da ${target.label} (confira antes de reenviar).`
+      : `Falha ao enviar para a ${target.label}.`;
+    if (seq === target.seq) status.textContent = `❌ ${text}`;
+    notify(key, text, timedOut ? 'warning' : 'error', empresa);
     return false;
   } finally {
     clearTimeout(timer);
-    if (seq === sendSeq) {
-      btn.disabled = false;
-      // Só limpa o "Enviando..." se ainda for ele que está no painel (não apaga outra mensagem mais recente).
-      if (status.textContent === SENDING_MSG) status.textContent = '';
-    }
+    if (btn && seq === target.seq) btn.disabled = false;
   }
 }
+
+// only: 'externo' | 'interno' envia só aquela tabela; sem ele, envia as habilitadas no envio automático.
+export async function sendToSheet(payloads = lastPayloads, note = '', only = null, isAuto = false) {
+  if (!hasAnySheetsSync()) return false;
+  const keys = only
+    ? [only]
+    : Object.keys(TARGETS).filter((k) => TARGETS[k].isEnabled() && (!isAuto || TARGETS[k].isAutoEnabled()));
+  if (!keys.length) return false;
+  const results = await Promise.all(keys.map((key) => sendOne(key, payloads, note)));
+  return results.every(Boolean);
+}
+/* #endregion */
 
 export function refreshTime() {
   // A página pode ficar aberta de um dia para o outro: data e hora seguem o relógio enquanto o operador não editar.
@@ -101,7 +163,7 @@ export function resetContact() {
   $('internalOutput').value = '';
   $('externalOutput').value = '';
   $('recordStatus').textContent = '';
-  lastPayload = null;
+  lastPayloads = null;
   dropPendingSend();
 }
 
@@ -140,15 +202,33 @@ export function generateRecords() {
 
   $('internalOutput').value = internal;
   $('externalOutput').value = external;
-  const payload = {
-    empresa: c.social || c.name,
-    data: date,
-    hora: time,
-    situacao: situation,
-    observacao: internalObservation
+  const registros = selected
+    .filter((b) => b.nota)
+    .map((b) => ({
+      titulo: b.nota,
+      data: date,
+      sucesso: success,
+      pessoa: person,
+      tratativa: treatment,
+      observacao: observation
+    }));
+  const externalSheet = getExternalSheet();
+  const payloads = {
+    interno: {
+      empresa: c.social || c.name,
+      data: date,
+      hora: time,
+      situacao: situation,
+      observacao: internalObservation
+    },
+    externo: registros.length
+      ? { registros, ...(externalSheet ? { aba: externalSheet } : {}) }
+      : null
   };
-  lastPayload = payload;
-  const auto = hasSheetsSync() && sheetsAutoEnabled();
+  lastPayloads = payloads;
+  const hasAutoTarget =
+    (hasSheetsSync() && internalAutoEnabled()) || (hasExternalSync() && externalAutoEnabled());
+  const auto = hasAnySheetsSync() && sheetsAutoEnabled() && hasAutoTarget;
   const gen = ++genSeq;
   const summary = `${selected.length} ${selected.length === 1 ? 'linha externa gerada' : 'linhas externas geradas'} e 1 registro interno.`;
   $('recordStatus').textContent = `${summary} Copie cada bloco e cole na primeira célula da respectiva área da planilha.`;
@@ -158,11 +238,11 @@ export function generateRecords() {
     // Só a última geração segue (evita envio duplicado em cliques seguidos ou após trocar de cliente).
     if (gen !== genSeq) return;
     if (auto) {
-      sendToSheet(payload, ok ? 'Controle externo já copiado.' : '');
+      sendToSheet(payloads, ok ? 'Controle externo já copiado.' : '', null, true);
       return;
     }
-    if (ok) showSnack('✅ Controle externo já copiado: é só colar. Para o registro interno, use o botão abaixo.', 'success');
-    else showSnack('❌ Não foi possível copiar o controle externo automaticamente; use o botão “Copiar linha(s) externa(s)”.', 'error');
+    if (ok) showSnackbar('Controle externo já copiado: é só colar. Para enviar às planilhas, use o botão de cada tabela.', 'success');
+    else showSnackbar('Não foi possível copiar o controle externo automaticamente; use o botão “Copiar linha(s) externa(s)”.', 'error');
   });
 }
 
@@ -236,7 +316,8 @@ export function initRecords(showRecordTab = () => {}) {
   });
 
   $('generateRecords').addEventListener('click', generateRecords);
-  $('sendToSheet').addEventListener('click', () => sendToSheet());
+  $('sendExternal').addEventListener('click', () => sendToSheet(lastPayloads, '', 'externo'));
+  $('sendInternal').addEventListener('click', () => sendToSheet(lastPayloads, '', 'interno'));
   updateSheetsSendUi();
   $('histRepeat').addEventListener('click', () => repeatLastContact(showRecordTab));
 

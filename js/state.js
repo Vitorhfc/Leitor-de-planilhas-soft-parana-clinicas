@@ -3,6 +3,7 @@ export const NEG_DEFAULTS = { discMin: 20, discMax: 50, maxParcelas: 6 };
 export const state = {
   clients: [],
   sheetRestored: false,
+  importedSheets: [],
   sel: 0,
   lastLines: [],
   lastCols: 0,
@@ -85,7 +86,13 @@ export function resetSim() {
 /* #region Integração opcional com Google Apps Script (planilha Relatório) */
 export const SHEETS_URL_KEY = 'rc-sheets-url';
 export const SHEETS_AUTO_KEY = 'rc-sheets-auto';
+export const SHEETS_AUTO_INTERNAL_KEY = 'rc-sheets-auto-internal';
+export const SHEETS_AUTO_EXTERNAL_KEY = 'rc-sheets-auto-external';
 export const SHEETS_TOKEN_KEY = 'rc-sheets-token';
+export const EXTERNAL_URL_KEY = 'rc-external-url';
+export const EXTERNAL_TOKEN_KEY = 'rc-external-token';
+export const EXTERNAL_SHEET_KEY = 'rc-external-sheet';
+export const IMPORTED_SHEETS_KEY = 'rc-imported-sheets';
 
 // Aceita apenas links https do domínio script.google.com com algum caminho (ex.: /macros/s/.../exec).
 export function isValidSheetsUrl(value) {
@@ -106,9 +113,19 @@ export function hasSheetsSync() {
   return isValidSheetsUrl(getSheetsUrl());
 }
 
-// Envio automático ao gerar os registros (padrão: ligado).
+// Envio automático mestre ao gerar os registros (padrão: ligado).
 export function sheetsAutoEnabled() {
   return getStorage(SHEETS_AUTO_KEY, '1') !== '0';
+}
+
+// Envio automático individual para a planilha interna (padrão: ligado).
+export function internalAutoEnabled() {
+  return getStorage(SHEETS_AUTO_INTERNAL_KEY, '1') !== '0';
+}
+
+// Envio automático individual para a planilha externa (padrão: ligado).
+export function externalAutoEnabled() {
+  return getStorage(SHEETS_AUTO_EXTERNAL_KEY, '1') !== '0';
 }
 
 // Token opcional, enviado no corpo do POST para o Apps Script conferir (vazio = não envia).
@@ -116,17 +133,62 @@ export function getSheetsToken() {
   return getStorage(SHEETS_TOKEN_KEY, '').trim();
 }
 
-export function saveSheetsSync(url, auto, token = '') {
-  setStorage(SHEETS_URL_KEY, String(url).trim());
+function saveEndpoint(urlKey, tokenKey, url, token) {
+  const u = String(url ?? '').trim();
+  const t = String(token ?? '').trim();
+  if (!u) {
+    removeStorage(urlKey);
+    removeStorage(tokenKey);
+    return;
+  }
+  setStorage(urlKey, u);
+  if (t) setStorage(tokenKey, t);
+  else removeStorage(tokenKey);
+}
+
+export function saveSheetsSync(url, auto, token = '', autoInternal = true, autoExternal = true) {
   setStorage(SHEETS_AUTO_KEY, auto ? '1' : '0');
-  const t = String(token).trim();
-  if (t) setStorage(SHEETS_TOKEN_KEY, t);
-  else removeStorage(SHEETS_TOKEN_KEY);
+  setStorage(SHEETS_AUTO_INTERNAL_KEY, autoInternal ? '1' : '0');
+  setStorage(SHEETS_AUTO_EXTERNAL_KEY, autoExternal ? '1' : '0');
+  saveEndpoint(SHEETS_URL_KEY, SHEETS_TOKEN_KEY, url, token);
 }
 
 // Remover a integração apaga também o token (segredo não deve ficar para trás).
 export function clearSheetsSync() {
   removeStorage(SHEETS_URL_KEY);
   removeStorage(SHEETS_TOKEN_KEY);
+}
+
+export function getExternalUrl() {
+  return getStorage(EXTERNAL_URL_KEY, '').trim();
+}
+
+export function getExternalToken() {
+  return getStorage(EXTERNAL_TOKEN_KEY, '').trim();
+}
+
+export function getExternalSheet() {
+  return getStorage(EXTERNAL_SHEET_KEY, '').trim();
+}
+
+export function hasExternalSync() {
+  return isValidSheetsUrl(getExternalUrl());
+}
+
+export function saveExternalSync(url, token = '', sheet = '') {
+  saveEndpoint(EXTERNAL_URL_KEY, EXTERNAL_TOKEN_KEY, url, token);
+  const s = String(sheet ?? '').trim();
+  if (s && String(url ?? '').trim()) setStorage(EXTERNAL_SHEET_KEY, s);
+  else removeStorage(EXTERNAL_SHEET_KEY);
+}
+
+export function clearExternalSync() {
+  removeStorage(EXTERNAL_URL_KEY);
+  removeStorage(EXTERNAL_TOKEN_KEY);
+  removeStorage(EXTERNAL_SHEET_KEY);
+}
+
+export function hasAnySheetsSync() {
+  return hasSheetsSync() || hasExternalSync();
 }
 /* #endregion */

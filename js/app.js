@@ -17,20 +17,31 @@ import {
   prevIndex,
   renderClientList
 } from './queue.js';
+import { showSnackbar } from './snackbar.js';
+import { testExternalScript } from './sheettest.js';
 import { initRecords, refreshTime, resetContact, updateSheetsSendUi } from './records.js';
 import { initPrintSim } from './printSim.js';
 import { initRequests } from './requests.js';
 import { getScriptPlainText, initSim, renderScript } from './scriptBuilder.js';
 import {
+  EXTERNAL_URL_KEY,
+  IMPORTED_SHEETS_KEY,
   SHEETS_URL_KEY,
+  clearExternalSync,
   clearSheetsSync,
+  externalAutoEnabled,
+  getExternalSheet,
+  getExternalToken,
+  getExternalUrl,
   getSheetsToken,
   getSheetsUrl,
   getStorage,
-  hasSheetsSync,
+  hasAnySheetsSync,
+  internalAutoEnabled,
   isValidSheetsUrl,
   removeStorage,
   resetSim,
+  saveExternalSync,
   saveSheetsSync,
   setStorage,
   sheetsAutoEnabled,
@@ -337,7 +348,7 @@ function initDialogs() {
 
 // Indicador do botão no topo + botão manual da aba Registro refletem se há link salvo.
 function refreshSheetsUi() {
-  const on = hasSheetsSync();
+  const on = hasAnySheetsSync();
   const btn = $('btnSheetsSync');
   const label = `Integração com a planilha (${on ? 'ativa' : 'desativada'})`;
   btn.classList.toggle('is-on', on);
@@ -349,42 +360,162 @@ function refreshSheetsUi() {
 function initSheetsSync() {
   const dlg = $('sheetsSyncDlg');
   const urlEl = $('sheetsWebhookUrl');
-  const autoEl = $('sheetsAutoSend');
   const tokenEl = $('sheetsToken');
+  const extUrlEl = $('externalWebhookUrl');
+  const extSheetEl = $('externalSheetName');
+  const extSheetToggle = $('externalSheetToggle');
+  const extSheetList = $('externalSheetList');
+  const extTokenEl = $('externalToken');
+  const autoEl = $('sheetsAutoSend');
+  const autoIntEl = $('sheetsAutoInternal');
+  const autoExtEl = $('sheetsAutoExternal');
   const msg = $('sheetsMsg');
+  const extMsg = $('externalMsg');
+  const testBtn = $('externalTest');
 
   const showMsg = (text, isError = false) => {
     msg.textContent = text;
     msg.classList.toggle('is-error', isError);
   };
 
-  // Reabrir a modal sempre mostra o que está realmente salvo (descarta digitação não salva).
-  $('btnSheetsSync').addEventListener('click', () => {
-    urlEl.value = getSheetsUrl();
-    autoEl.checked = sheetsAutoEnabled();
-    tokenEl.value = getSheetsToken();
-    showMsg('');
+  // Sincroniza o estado dos switches individuais com a chave geral
+  const syncAutoHierarchy = () => {
+    const masterOn = autoEl.checked;
+    autoIntEl.disabled = !masterOn;
+    autoExtEl.disabled = !masterOn;
+    autoIntEl.closest('.mini-toggle')?.classList.toggle('is-disabled', !masterOn);
+    autoExtEl.closest('.mini-toggle')?.classList.toggle('is-disabled', !masterOn);
+  };
+
+  autoEl.addEventListener('change', syncAutoHierarchy);
+
+  // Combobox híbrido (input livre + dropdown das abas importadas)
+  const renderSheetOptions = (filter = '') => {
+    const sheets = Array.isArray(state.importedSheets) ? state.importedSheets : [];
+    extSheetToggle.hidden = sheets.length === 0;
+    if (!sheets.length) {
+      extSheetList.hidden = true;
+      extSheetList.replaceChildren();
+      return;
+    }
+    const q = filter.trim().toLowerCase();
+    const matches = q ? sheets.filter((s) => s.toLowerCase().includes(q)) : sheets;
+    if (!matches.length) {
+      extSheetList.hidden = true;
+      extSheetList.replaceChildren();
+      return;
+    }
+    extSheetList.replaceChildren();
+    matches.forEach((name) => {
+      const li = document.createElement('li');
+      li.className = 'combo-item';
+      li.setAttribute('role', 'option');
+      li.setAttribute('aria-selected', String(extSheetEl.value.trim() === name));
+      li.textContent = name;
+      li.addEventListener('mousedown', (e) => {
+        e.preventDefault();
+        extSheetEl.value = name;
+        extSheetList.hidden = true;
+      });
+      extSheetList.appendChild(li);
+    });
+  };
+
+  const openSheetList = (showAll = false) => {
+    const sheets = Array.isArray(state.importedSheets) ? state.importedSheets : [];
+    if (!sheets.length) return;
+    renderSheetOptions(showAll ? '' : extSheetEl.value);
+    if (extSheetList.children.length > 0) extSheetList.hidden = false;
+  };
+
+  extSheetEl.addEventListener('focus', () => openSheetList(true));
+  extSheetEl.addEventListener('input', () => openSheetList(false));
+  extSheetEl.addEventListener('blur', () => {
+    setTimeout(() => {
+      extSheetList.hidden = true;
+    }, 120);
+  });
+  extSheetToggle.addEventListener('mousedown', (e) => {
+    e.preventDefault();
+    if (!extSheetList.hidden) {
+      extSheetList.hidden = true;
+    } else {
+      extSheetEl.focus();
+      openSheetList(true);
+    }
   });
 
+  const fillForm = () => {
+    urlEl.value = getSheetsUrl();
+    tokenEl.value = getSheetsToken();
+    extUrlEl.value = getExternalUrl();
+    extSheetEl.value = getExternalSheet();
+    extTokenEl.value = getExternalToken();
+    autoEl.checked = sheetsAutoEnabled();
+    autoIntEl.checked = internalAutoEnabled();
+    autoExtEl.checked = externalAutoEnabled();
+    syncAutoHierarchy();
+    renderSheetOptions('');
+    extSheetList.hidden = true;
+    showMsg('');
+    extMsg.textContent = '';
+    extMsg.classList.remove('is-error');
+  };
+
+  const invalidField = () =>
+    [urlEl, extUrlEl].find((el) => el.value.trim() && !isValidSheetsUrl(el.value));
+
+  // Reabrir a modal sempre mostra o que está realmente salvo (descarta digitação não salva).
+  $('btnSheetsSync').addEventListener('click', fillForm);
+
   const save = () => {
-    const url = urlEl.value.trim();
-    if (!url) {
-      showMsg('Cole o link do Web App ou use “Remover / Desativar”.', true);
+    if (!urlEl.value.trim() && !extUrlEl.value.trim()) {
+      showMsg('Cole ao menos um link do Web App ou use “Remover / Desativar”.', true);
       urlEl.focus();
       return;
     }
-    if (!isValidSheetsUrl(url)) {
+    const invalid = invalidField();
+    if (invalid) {
       showMsg('Link inválido. Use o endereço https://script.google.com/macros/s/.../exec.', true);
-      urlEl.focus();
+      invalid.focus();
       return;
     }
-    saveSheetsSync(url, autoEl.checked, tokenEl.value);
+    saveSheetsSync(urlEl.value, autoEl.checked, tokenEl.value, autoIntEl.checked, autoExtEl.checked);
+    saveExternalSync(extUrlEl.value, extTokenEl.value, extSheetEl.value);
     refreshSheetsUi();
     dlg.close();
   };
 
+  // Testa o link digitado (mesmo antes de salvar), sem gravar nada na planilha externa.
+  testBtn.addEventListener('click', async () => {
+    const url = extUrlEl.value.trim();
+    extMsg.classList.remove('is-error');
+    if (!isValidSheetsUrl(url)) {
+      extMsg.textContent = 'Cole o link https://script.google.com/macros/s/.../exec da planilha externa para testar.';
+      extMsg.classList.add('is-error');
+      extUrlEl.focus();
+      return;
+    }
+    testBtn.disabled = true;
+    extMsg.textContent = '⏳ Testando o script...';
+    try {
+      const r = await testExternalScript(url, extTokenEl.value.trim(), extSheetEl.value.trim());
+      const icon = { ok: '✅', warning: '⚠️', opaque: 'ℹ️', error: '❌' }[r.status];
+      extMsg.textContent = `${icon} ${r.text}`;
+      extMsg.classList.toggle('is-error', r.status === 'error' || r.status === 'warning');
+      showSnackbar(r.text, r.status === 'ok' ? 'success' : r.status === 'error' ? 'error' : 'warning', {
+        title: 'Teste · planilha externa'
+      });
+    } catch {
+      extMsg.textContent = '❌ Não foi possível executar o teste (rede indisponível ou link incorreto).';
+      extMsg.classList.add('is-error');
+    } finally {
+      testBtn.disabled = false;
+    }
+  });
+
   $('sheetsSaveUrl').addEventListener('click', save);
-  [urlEl, tokenEl].forEach((el) =>
+  [urlEl, tokenEl, extUrlEl, extSheetEl, extTokenEl].forEach((el) =>
     el.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') {
         e.preventDefault();
@@ -394,15 +525,15 @@ function initSheetsSync() {
   );
   $('sheetsClearUrl').addEventListener('click', () => {
     clearSheetsSync();
-    urlEl.value = '';
-    tokenEl.value = '';
+    clearExternalSync();
+    fillForm();
     refreshSheetsUi();
     dlg.close();
   });
 
   // Alteração feita em outra aba do navegador
   window.addEventListener('storage', (e) => {
-    if (e.key === null || e.key === SHEETS_URL_KEY) refreshSheetsUi();
+    if (e.key === null || e.key === SHEETS_URL_KEY || e.key === EXTERNAL_URL_KEY) refreshSheetsUi();
   });
 
   refreshSheetsUi();
@@ -516,6 +647,8 @@ function bindEvents() {
     const hadData = state.clients.length > 0;
     $('paste').value = '';
     $('clientSearch').value = '';
+    state.importedSheets = [];
+    removeStorage(IMPORTED_SHEETS_KEY);
     setSheetSource('paste');
     if (hadData) welcome.reopen();
     doParse();
@@ -622,6 +755,10 @@ function init() {
   if (savedSheet) {
     $('paste').value = savedSheet;
     sheetSource = getStorage(SHEET_SRC_KEY) === 'import' ? 'import' : 'paste';
+    try {
+      const savedTabList = JSON.parse(getStorage(IMPORTED_SHEETS_KEY, '[]'));
+      if (Array.isArray(savedTabList)) state.importedSheets = savedTabList;
+    } catch {}
   }
 
   initRecords(() => setTab('registro'));

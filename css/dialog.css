@@ -69,3 +69,266 @@ body:has(dialog[open]) { overflow: hidden; }
   .cnt-val b { font-size: 2.4rem; }
 }
 /* #endregion */
+
+
+/* #region Modal Integração Planilhas: Toggles, Tooltips (?) e Combobox */
+.sync-body { gap: 16px; }
+
+.sync-master {
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 12px 14px;
+}
+.sync-switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  cursor: pointer;
+}
+.sync-switch-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.sync-switch-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+.sync-switch-info small { font-size: 0.78rem; color: var(--muted); }
+
+/* Toggle Switch moderno */
+.toggle-input {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  flex: none;
+  width: 40px;
+  height: 22px;
+  margin: 0;
+  border-radius: 999px;
+  background: var(--line);
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: background 0.18s ease, opacity 0.18s ease;
+}
+.toggle-input::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.25);
+  transition: transform 0.18s ease;
+}
+.toggle-input:checked { background: var(--accent); }
+.toggle-input:checked::after { transform: translateX(18px); }
+.toggle-input:disabled { opacity: 0.45; cursor: not-allowed; }
+
+.toggle-input.sm { width: 32px; height: 18px; }
+.toggle-input.sm::after { width: 12px; height: 12px; }
+.toggle-input.sm:checked::after { transform: translateX(14px); }
+
+.mini-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  user-select: none;
+}
+.mini-toggle.is-disabled { opacity: 0.5; cursor: not-allowed; }
+.mini-toggle-lbl {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+.mini-toggle:has(.toggle-input:checked:not(:disabled)) .mini-toggle-lbl { color: var(--accent); }
+
+/* Cards lado a lado para Interna e Externa */
+.sync-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  align-items: start;
+}
+.sync-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.sync-card-h {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+}
+.sync-card-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.sync-card-title h3 { margin: 0; }
+.sub-tag, .opt-tag {
+  font-weight: 400;
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+.sync-card .lbl {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.sync-card .status { margin: 0; font-size: 0.8rem; }
+.sync-card .status.is-error { color: var(--late); }
+.sync-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+/* Ícone de interrogação (?) com tooltip CSS puro */
+.help-tip {
+  position: relative;
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--muted);
+  font: 700 0.68rem/1 var(--font-body);
+  cursor: help;
+  transition: border-color 0.15s, color 0.15s, background 0.15s;
+}
+.help-tip:hover, .help-tip:focus-visible {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-soft);
+  outline: none;
+}
+.help-tip::after {
+  content: attr(data-tip);
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 8px);
+  transform: translateX(-50%) translateY(4px);
+  width: max-content;
+  max-width: 250px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--ink);
+  color: var(--surface);
+  font: 400 0.75rem/1.38 var(--font-body);
+  text-transform: none;
+  letter-spacing: 0;
+  text-align: left;
+  white-space: normal;
+  box-shadow: 0 8px 20px rgb(0 0 0 / 0.25);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  z-index: 40;
+  transition: opacity 0.14s ease, transform 0.14s ease;
+}
+.help-tip:hover::after, .help-tip:focus-visible::after {
+  opacity: 1;
+  visibility: visible;
+  transform: translateX(-50%) translateY(0);
+}
+/* Ajusta tooltips perto das bordas esquerda/direita da modal para não cortar */
+.sync-card:first-child .help-tip::after { left: 0; transform: translateX(0) translateY(4px); }
+.sync-card:first-child .help-tip:hover::after,
+.sync-card:first-child .help-tip:focus-visible::after { transform: translateX(0) translateY(0); }
+.sync-card:last-child .help-tip::after { left: auto; right: 0; transform: translateX(0) translateY(4px); }
+.sync-card:last-child .help-tip:hover::after,
+.sync-card:last-child .help-tip:focus-visible::after { transform: translateX(0) translateY(0); }
+
+/* Combobox híbrido (input de texto + seleção de abas importadas) */
+.combo-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.combo-wrap input {
+  width: 100%;
+  padding-right: 30px;
+}
+.combo-btn {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.combo-btn:hover { background: var(--surface-2); color: var(--accent); }
+.combo-btn svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.combo-list {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 30;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  max-height: 165px;
+  overflow-y: auto;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 10px 24px rgb(0 0 0 / 0.18);
+}
+.combo-item {
+  padding: 7px 10px;
+  border-radius: 6px;
+  font-size: 0.84rem;
+  color: var(--ink);
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.combo-item:hover, .combo-item[aria-selected="true"] {
+  background: var(--accent-soft);
+  color: var(--fill-ink);
+  font-weight: 600;
+}
+
+@media (max-width: 640px) {
+  .sync-grid { grid-template-columns: minmax(0, 1fr); }
+}
+/* #endregion */

@@ -1,13 +1,13 @@
 // Snackbar global: sempre no canto inferior esquerdo, independente da aba ou do cliente selecionado.
-// Não depende de nenhum elemento do index.html: o container é criado sob demanda.
-const DURATION = { success: 4500, error: 7000 };
-const MAX_VISIBLE = 3;
+// O container é criado sob demanda; os avisos se empilham e cada um some sozinho.
+const DURATIONS = { success: 4500, warning: 7000, error: 8000 };
+const MAX_VISIBLE = 4;
 const LEAVE_MS = 200;
 
 let host = null;
 
 function getHost() {
-  if (host && host.isConnected) return host;
+  if (host?.isConnected) return host;
   host = document.createElement('div');
   host.id = 'snackbar';
   host.className = 'snackbar-host';
@@ -23,15 +23,27 @@ function dismiss(item) {
   setTimeout(() => item.remove(), LEAVE_MS);
 }
 
-// kind: 'success' | 'error'. O texto entra via textContent (nomes de clientes são dados sensíveis/livres).
-export function showSnack(message, kind = 'success') {
+// type: 'success' | 'warning' | 'error'. options.title: rótulo em destaque (ex.: "Controle externo").
+// O texto entra via textContent: nomes de clientes são dados livres.
+export function showSnackbar(message, type = 'success', options = {}) {
   if (!message) return;
   const root = getHost();
-  const item = document.createElement('div');
-  item.className = `snack ${kind === 'error' ? 'error' : 'success'}`;
 
+  const item = document.createElement('div');
+  item.className = 'snack';
+  item.dataset.type = type;
+
+  const body = document.createElement('div');
+  body.className = 'snack-body';
+  if (options.title) {
+    const title = document.createElement('strong');
+    title.className = 'snack-title';
+    title.textContent = options.title;
+    body.appendChild(title);
+  }
   const text = document.createElement('span');
   text.textContent = message;
+  body.appendChild(text);
 
   const close = document.createElement('button');
   close.type = 'button';
@@ -40,11 +52,10 @@ export function showSnack(message, kind = 'success') {
   close.textContent = '×';
   close.addEventListener('click', () => dismiss(item));
 
-  item.append(text, close);
+  item.append(body, close);
   root.appendChild(item);
 
-  // Mantém no máximo MAX_VISIBLE avisos empilhados (o mais antigo sai primeiro).
   while (root.children.length > MAX_VISIBLE) root.firstElementChild.remove();
 
-  setTimeout(() => dismiss(item), DURATION[kind] || DURATION.success);
+  setTimeout(() => dismiss(item), DURATIONS[type] ?? DURATIONS.success);
 }

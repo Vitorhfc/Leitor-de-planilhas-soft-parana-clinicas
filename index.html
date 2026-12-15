@@ -553,7 +553,11 @@
                     aria-hidden="true">
                     <rect x="9" y="9" width="12" height="12" rx="2" />
                     <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
-                  </svg>Copiar linha(s) externa(s)</button></div>
+                  </svg>Copiar linha(s) externa(s)</button>
+                <button type="button" class="btn copy" id="sendExternal" hidden><svg viewBox="0 0 24 24"
+                    aria-hidden="true">
+                    <path d="M22 2 11 13M22 2l-7 20-4-9-9-4 20-7z" />
+                  </svg>Enviar para a planilha de controle externo</button></div>
             </section>
             <section class="out-card" aria-labelledby="intTitle">
               <h3 id="intTitle">Controle interno</h3>
@@ -564,10 +568,10 @@
                     <rect x="9" y="9" width="12" height="12" rx="2" />
                     <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
                   </svg>Copiar registro interno</button>
-                <button type="button" class="btn copy" id="sendToSheet" hidden><svg viewBox="0 0 24 24"
+                <button type="button" class="btn copy" id="sendInternal" hidden><svg viewBox="0 0 24 24"
                     aria-hidden="true">
                     <path d="M22 2 11 13M22 2l-7 20-4-9-9-4 20-7z" />
-                  </svg>Enviar para planilha</button></div>
+                  </svg>Enviar para a planilha de controle interno</button></div>
             </section>
           </div>
         </details>
@@ -642,7 +646,7 @@
   </dialog>
 
   <!-- Modal: Integração com Google Apps Script -->
-  <dialog class="dlg" id="sheetsSyncDlg" aria-labelledby="sheetsSyncTitle">
+  <dialog class="dlg dlg-wide" id="sheetsSyncDlg" aria-labelledby="sheetsSyncTitle">
     <div class="dlg-card">
       <header class="dlg-h">
         <div class="dlg-title">
@@ -651,8 +655,8 @@
               <path d="M12 15v-5m0 0-2 2m2-2 2 2" />
             </svg></span>
           <div>
-            <h2 id="sheetsSyncTitle">Envio para a planilha</h2>
-            <p class="dlg-sub">Integração opcional com o Google Apps Script.</p>
+            <h2 id="sheetsSyncTitle">Integração com Planilhas</h2>
+            <p class="dlg-sub">Conecte os scripts do Google Apps Script e controle o envio automático.</p>
           </div>
         </div>
         <button type="button" class="dlg-close" data-dialog-close aria-label="Fechar" title="Fechar (Esc)"><svg
@@ -660,31 +664,107 @@
             <path d="M6 6l12 12M18 6 6 18" />
           </svg></button>
       </header>
-      <div class="dlg-body">
-        <section class="dlg-sec" aria-labelledby="sheetsLinkLbl">
-          <h3 id="sheetsLinkLbl">Link do Web App</h3>
-          <div class="field"><label class="lbl" for="sheetsWebhookUrl">URL do Google Apps Script</label><input
-              type="url" id="sheetsWebhookUrl" autocomplete="off" spellcheck="false"
-              placeholder="https://script.google.com/macros/s/.../exec"></div>
-          <div class="field"><label class="lbl" for="sheetsToken">Token de acesso (opcional)</label><input
-              type="password" id="sheetsToken" autocomplete="off" spellcheck="false"
-              placeholder="Mesmo valor configurado no Apps Script"></div>
-          <p class="status" id="sheetsMsg" role="status"></p>
-          <p class="dlg-note sub">O link fica salvo apenas neste navegador (<code>localStorage</code>). Sem o link, a
-            integração permanece desativada e nada é enviado. O token, se informado, é enviado junto com cada registro para o
-            script conferir.</p>
-        </section>
-        <section class="dlg-sec" aria-labelledby="sheetsOptLbl">
-          <h3 id="sheetsOptLbl">Envio</h3>
-          <div class="opt-list">
-            <label class="opt" for="sheetsAutoSend">
-              <input type="checkbox" id="sheetsAutoSend" checked>
-              <span class="opt-t">Enviar automaticamente ao gerar<small>Ao clicar em “Gerar conteúdo das duas
-                  tabelas”, o registro também vai para a aba Relatório. O botão “Enviar para planilha” continua
-                  disponível para reenviar.</small></span>
-            </label>
-          </div>
-        </section>
+      <div class="dlg-body sync-body">
+        <!-- Controle Geral de Envio Automático -->
+        <div class="sync-master">
+          <label class="sync-switch-row" for="sheetsAutoSend">
+            <div class="sync-switch-info">
+              <span class="sync-switch-title">Habilitar envio automático
+                <button type="button" class="help-tip" aria-label="Ajuda sobre envio automático"
+                  data-tip="Quando ativo, clicar em 'Gerar conteúdo das duas tabelas' envia os dados automaticamente para os projetos habilitados abaixo. Desativar esta chave pausa o envio automático de todos os projetos.">?</button>
+              </span>
+              <small>Envia automaticamente ao gerar os registros de contato</small>
+            </div>
+            <input type="checkbox" class="toggle-input" id="sheetsAutoSend" checked>
+          </label>
+        </div>
+
+        <div class="sync-grid">
+          <!-- Card: Planilha Interna -->
+          <section class="sync-card" aria-labelledby="sheetsLinkLbl">
+            <div class="sync-card-h">
+              <div class="sync-card-title">
+                <h3 id="sheetsLinkLbl">Planilha interna</h3>
+                <button type="button" class="help-tip" aria-label="Ajuda sobre planilha interna"
+                  data-tip="Recebe 1 linha consolidada do atendimento (aba Relatório). A URL e o token ficam salvos apenas localmente no seu navegador.">?</button>
+              </div>
+              <label class="mini-toggle" title="Ativar/desativar envio automático para a planilha interna">
+                <input type="checkbox" class="toggle-input sm" id="sheetsAutoInternal" checked>
+                <span class="mini-toggle-lbl" id="lblAutoInternal">Auto</span>
+              </label>
+            </div>
+
+            <div class="field">
+              <label class="lbl" for="sheetsWebhookUrl">URL do Web App</label>
+              <input type="url" id="sheetsWebhookUrl" autocomplete="off" spellcheck="false"
+                placeholder="https://script.google.com/macros/s/.../exec">
+            </div>
+
+            <div class="field">
+              <label class="lbl" for="sheetsToken">Token <span class="opt-tag">(opcional)</span>
+                <button type="button" class="help-tip" aria-label="Ajuda sobre token"
+                  data-tip="Senha opcional enviada junto com cada requisição para validar o acesso no Google Apps Script.">?</button>
+              </label>
+              <input type="password" id="sheetsToken" autocomplete="off" spellcheck="false"
+                placeholder="Token configurado no script">
+            </div>
+
+            <p class="status" id="sheetsMsg" role="status"></p>
+          </section>
+
+          <!-- Card: Planilha Externa -->
+          <section class="sync-card" aria-labelledby="externalLinkLbl">
+            <div class="sync-card-h">
+              <div class="sync-card-title">
+                <h3 id="externalLinkLbl">Planilha externa <span class="sub-tag">(por nota)</span></h3>
+                <button type="button" class="help-tip" aria-label="Ajuda sobre planilha externa"
+                  data-tip="Preenche 1 linha por boleto marcado, localizando cada linha pelo número da nota na aba escolhida ou na aba da semana.">?</button>
+              </div>
+              <label class="mini-toggle" title="Ativar/desativar envio automático para a planilha externa">
+                <input type="checkbox" class="toggle-input sm" id="sheetsAutoExternal" checked>
+                <span class="mini-toggle-lbl" id="lblAutoExternal">Auto</span>
+              </label>
+            </div>
+
+            <div class="field">
+              <label class="lbl" for="externalWebhookUrl">URL do Web App</label>
+              <input type="url" id="externalWebhookUrl" autocomplete="off" spellcheck="false"
+                placeholder="https://script.google.com/macros/s/.../exec">
+            </div>
+
+            <div class="field">
+              <label class="lbl" for="externalSheetName">Aba de destino <span class="opt-tag">(opcional)</span>
+                <button type="button" class="help-tip" aria-label="Ajuda sobre aba de destino"
+                  data-tip="Selecione uma aba da planilha importada no projeto ou digite o nome exato da aba (ex: 0712 - 1112). Deixe vazio para o script detectar a aba da semana automaticamente.">?</button>
+              </label>
+              <div class="combo-wrap" id="externalSheetCombo">
+                <input type="text" id="externalSheetName" autocomplete="off" spellcheck="false"
+                  placeholder="Automática (aba da semana) ou digite/selecione...">
+                <button type="button" class="combo-btn" id="externalSheetToggle" tabindex="-1"
+                  aria-label="Mostrar abas da planilha importada" title="Selecionar aba importada" hidden>
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                </button>
+                <ul class="combo-list" id="externalSheetList" role="listbox" hidden></ul>
+              </div>
+            </div>
+
+            <div class="field">
+              <label class="lbl" for="externalToken">Token <span class="opt-tag">(opcional)</span>
+                <button type="button" class="help-tip" aria-label="Ajuda sobre token externo"
+                  data-tip="Senha opcional enviada junto com cada requisição para validar o acesso no Google Apps Script.">?</button>
+              </label>
+              <input type="password" id="externalToken" autocomplete="off" spellcheck="false"
+                placeholder="Token configurado no script">
+            </div>
+
+            <div class="sync-card-actions">
+              <button type="button" class="btn sm" id="externalTest">Testar script</button>
+              <button type="button" class="help-tip" aria-label="Ajuda sobre testar script"
+                data-tip="Executa o script em modo somente leitura (não grava nada) para verificar se a aba, as colunas e as notas do cliente atual foram reconhecidas.">?</button>
+            </div>
+            <p class="status" id="externalMsg" role="status"></p>
+          </section>
+        </div>
       </div>
       <footer class="dlg-f">
         <button type="button" class="btn" id="sheetsClearUrl">Remover / Desativar</button>

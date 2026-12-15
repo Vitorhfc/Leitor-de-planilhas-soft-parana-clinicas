@@ -1,5 +1,6 @@
 import { $ } from './utils.js';
 import { openDialog } from './dialogs.js';
+import { IMPORTED_SHEETS_KEY, setStorage, state } from './state.js';
 
 function decodeBuffer(buf) {
   let txt = new TextDecoder('utf-8').decode(buf);
@@ -222,6 +223,11 @@ export function initImporter(onImported, onFail) {
           return;
         }
 
+        // Salva os nomes de todas as abas do arquivo importado para uso no seletor de aba externa
+        const allNames = wb.SheetNames.map((n) => String(n).trim()).filter(Boolean);
+        state.importedSheets = allNames;
+        setStorage(IMPORTED_SHEETS_KEY, JSON.stringify(allNames));
+
         // Com mais de uma aba, quem escolhe é o usuário
         let picked = sheets[0].name;
         if (sheets.length > 1) {
@@ -234,6 +240,8 @@ export function initImporter(onImported, onFail) {
         rows = sheetToRows(wb.Sheets[picked]);
         where = ` (aba ${picked})`;
       } else {
+        state.importedSheets = [];
+        setStorage(IMPORTED_SHEETS_KEY, '[]');
         const text = decodeBuffer(reader.result);
         rows = parseDelimited(text, detectDelimiter(text));
       }
