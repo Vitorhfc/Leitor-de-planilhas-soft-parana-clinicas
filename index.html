@@ -9,7 +9,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet"
     href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
-  <link rel="stylesheet" href="css/style.css"><!-- Linha para adicionar o ícone na aba do navegador -->
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/sendlog.css"><!-- Linha para adicionar o ícone na aba do navegador -->
   <link rel="icon" type="image/png" href="img/sheet.png">
 </head>
 
@@ -161,13 +162,23 @@
         <details class="panel collapsible" id="clientsPanel" open>
           <summary class="panel-h">
             <h2>Clientes</h2>
+            <button type="button" class="locate-btn" id="locateClient" title="Localizar o cliente aberto na lista"
+              aria-label="Localizar o cliente aberto na lista" disabled><svg viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="7" />
+                <circle cx="12" cy="12" r="2" />
+                <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
+              </svg></button>
             <div class="client-search-wrap">
-              <svg viewBox="0 0 24 24" aria-hidden="true">
+              <svg class="search-ico" viewBox="0 0 24 24" aria-hidden="true">
                 <circle cx="11" cy="11" r="8" />
                 <path d="m21 21-4.3-4.3" />
               </svg>
               <input type="search" id="clientSearch" placeholder="Pesquisar cliente..." aria-label="Pesquisar cliente"
                 autocomplete="off" disabled>
+              <button type="button" class="search-clear" id="clientSearchClear" title="Limpar pesquisa"
+                aria-label="Limpar pesquisa" hidden><svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M6 6l12 12M18 6 6 18" />
+                </svg></button>
             </div>
           </summary>
           <div class="fields auto sort-fields">
@@ -181,6 +192,15 @@
           <div class="status filter-info" id="filterInfo" hidden><span id="filterInfoText"></span><button type="button"
               class="btn sm" id="filterClear">Limpar filtros</button></div>
           <p class="status" id="clientSearchEmpty" hidden>Nenhum cliente encontrado para essa busca.</p>
+        </details>
+
+        <details class="panel collapsible" id="sendLogPanel" open>
+          <summary class="panel-h">
+            <h2>Histórico de envios <span class="log-count" id="sendLogCount" hidden>0</span></h2>
+          </summary>
+          <ul class="send-log" id="sendLogList" aria-live="polite"></ul>
+          <p class="status" id="sendLogEmpty">Nenhum registro enviado ainda. Os envios para as planilhas aparecem aqui.</p>
+          <div class="send-log-foot"><button type="button" class="btn sm" id="sendLogClear" hidden>Limpar histórico</button></div>
         </details>
       </section>
 
@@ -646,7 +666,7 @@
   </dialog>
 
   <!-- Modal: Integração com Google Apps Script -->
-  <dialog class="dlg dlg-wide" id="sheetsSyncDlg" aria-labelledby="sheetsSyncTitle">
+  <dialog class="dlg dlg-wide dlg-sync" id="sheetsSyncDlg" aria-labelledby="sheetsSyncTitle">
     <div class="dlg-card">
       <header class="dlg-h">
         <div class="dlg-title">
@@ -665,22 +685,22 @@
           </svg></button>
       </header>
       <div class="dlg-body sync-body">
-        <!-- Controle Geral de Envio Automático -->
+        <!-- Controle geral de envio automático -->
         <div class="sync-master">
-          <label class="sync-switch-row" for="sheetsAutoSend">
-            <div class="sync-switch-info">
-              <span class="sync-switch-title">Habilitar envio automático
+          <label class="chk-row" for="sheetsAutoSend">
+            <input type="checkbox" class="chk" id="sheetsAutoSend" checked>
+            <span class="chk-text">
+              <span class="chk-title">Habilitar envio automático
                 <button type="button" class="help-tip" aria-label="Ajuda sobre envio automático"
-                  data-tip="Quando ativo, clicar em 'Gerar conteúdo das duas tabelas' envia os dados automaticamente para os projetos habilitados abaixo. Desativar esta chave pausa o envio automático de todos os projetos.">?</button>
+                  data-tip="Quando ativo, clicar em 'Gerar conteúdo das duas tabelas' envia os dados automaticamente para os projetos habilitados abaixo. Desativar esta opção pausa o envio automático de todos os projetos.">?</button>
               </span>
               <small>Envia automaticamente ao gerar os registros de contato</small>
-            </div>
-            <input type="checkbox" class="toggle-input" id="sheetsAutoSend" checked>
+            </span>
           </label>
         </div>
 
         <div class="sync-grid">
-          <!-- Card: Planilha Interna -->
+          <!-- Card: Planilha interna -->
           <section class="sync-card" aria-labelledby="sheetsLinkLbl">
             <div class="sync-card-h">
               <div class="sync-card-title">
@@ -689,14 +709,14 @@
                   data-tip="Recebe 1 linha consolidada do atendimento (aba Relatório). A URL e o token ficam salvos apenas localmente no seu navegador.">?</button>
               </div>
               <label class="mini-toggle" title="Ativar/desativar envio automático para a planilha interna">
-                <input type="checkbox" class="toggle-input sm" id="sheetsAutoInternal" checked>
-                <span class="mini-toggle-lbl" id="lblAutoInternal">Auto</span>
+                <input type="checkbox" class="chk" id="sheetsAutoInternal" checked>
+                <span class="mini-toggle-lbl" id="lblAutoInternal">Envio automático</span>
               </label>
             </div>
 
             <div class="field">
               <label class="lbl" for="sheetsWebhookUrl">URL do Web App</label>
-              <input type="url" id="sheetsWebhookUrl" autocomplete="off" spellcheck="false"
+              <input type="url" id="sheetsWebhookUrl" name="x-sheetsWebhookUrl" autocomplete="off" data-lpignore="true" data-1p-ignore data-bwignore data-form-type="other" spellcheck="false"
                 placeholder="https://script.google.com/macros/s/.../exec">
             </div>
 
@@ -705,14 +725,21 @@
                 <button type="button" class="help-tip" aria-label="Ajuda sobre token"
                   data-tip="Senha opcional enviada junto com cada requisição para validar o acesso no Google Apps Script.">?</button>
               </label>
-              <input type="password" id="sheetsToken" autocomplete="off" spellcheck="false"
+              <input type="text" class="secret-input" id="sheetsToken" name="x-sheetsToken" autocomplete="off" autocapitalize="off" autocorrect="off" data-lpignore="true" data-1p-ignore data-bwignore data-form-type="other" spellcheck="false"
                 placeholder="Token configurado no script">
             </div>
 
-            <p class="status" id="sheetsMsg" role="status"></p>
+            <div class="sync-card-foot">
+              <div class="sync-card-actions">
+                <button type="button" class="btn sm" id="sheetsTest">Testar script</button>
+                <button type="button" class="help-tip" aria-label="Ajuda sobre testar script"
+                  data-tip="Verifica se o link responde (somente leitura, não grava nada). Teste feito com a URL e o token digitados, mesmo antes de salvar.">?</button>
+              </div>
+              <p class="status" id="sheetsMsg" role="status"></p>
+            </div>
           </section>
 
-          <!-- Card: Planilha Externa -->
+          <!-- Card: Planilha externa -->
           <section class="sync-card" aria-labelledby="externalLinkLbl">
             <div class="sync-card-h">
               <div class="sync-card-title">
@@ -721,15 +748,24 @@
                   data-tip="Preenche 1 linha por boleto marcado, localizando cada linha pelo número da nota na aba escolhida ou na aba da semana.">?</button>
               </div>
               <label class="mini-toggle" title="Ativar/desativar envio automático para a planilha externa">
-                <input type="checkbox" class="toggle-input sm" id="sheetsAutoExternal" checked>
-                <span class="mini-toggle-lbl" id="lblAutoExternal">Auto</span>
+                <input type="checkbox" class="chk" id="sheetsAutoExternal" checked>
+                <span class="mini-toggle-lbl" id="lblAutoExternal">Envio automático</span>
               </label>
             </div>
 
             <div class="field">
               <label class="lbl" for="externalWebhookUrl">URL do Web App</label>
-              <input type="url" id="externalWebhookUrl" autocomplete="off" spellcheck="false"
+              <input type="url" id="externalWebhookUrl" name="x-externalWebhookUrl" autocomplete="off" data-lpignore="true" data-1p-ignore data-bwignore data-form-type="other" spellcheck="false"
                 placeholder="https://script.google.com/macros/s/.../exec">
+            </div>
+
+            <div class="field">
+              <label class="lbl" for="externalToken">Token <span class="opt-tag">(opcional)</span>
+                <button type="button" class="help-tip" aria-label="Ajuda sobre token externo"
+                  data-tip="Senha opcional enviada junto com cada requisição para validar o acesso no Google Apps Script.">?</button>
+              </label>
+              <input type="text" class="secret-input" id="externalToken" name="x-externalToken" autocomplete="off" autocapitalize="off" autocorrect="off" data-lpignore="true" data-1p-ignore data-bwignore data-form-type="other" spellcheck="false"
+                placeholder="Token configurado no script">
             </div>
 
             <div class="field">
@@ -748,21 +784,14 @@
               </div>
             </div>
 
-            <div class="field">
-              <label class="lbl" for="externalToken">Token <span class="opt-tag">(opcional)</span>
-                <button type="button" class="help-tip" aria-label="Ajuda sobre token externo"
-                  data-tip="Senha opcional enviada junto com cada requisição para validar o acesso no Google Apps Script.">?</button>
-              </label>
-              <input type="password" id="externalToken" autocomplete="off" spellcheck="false"
-                placeholder="Token configurado no script">
+            <div class="sync-card-foot">
+              <div class="sync-card-actions">
+                <button type="button" class="btn sm" id="externalTest">Testar script</button>
+                <button type="button" class="help-tip" aria-label="Ajuda sobre testar script"
+                  data-tip="Executa o script em modo somente leitura (não grava nada) para verificar se a aba, as colunas e as notas do cliente atual foram reconhecidas.">?</button>
+              </div>
+              <p class="status" id="externalMsg" role="status"></p>
             </div>
-
-            <div class="sync-card-actions">
-              <button type="button" class="btn sm" id="externalTest">Testar script</button>
-              <button type="button" class="help-tip" aria-label="Ajuda sobre testar script"
-                data-tip="Executa o script em modo somente leitura (não grava nada) para verificar se a aba, as colunas e as notas do cliente atual foram reconhecidas.">?</button>
-            </div>
-            <p class="status" id="externalMsg" role="status"></p>
           </section>
         </div>
       </div>

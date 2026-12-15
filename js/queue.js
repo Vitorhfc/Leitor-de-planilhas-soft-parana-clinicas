@@ -224,4 +224,56 @@ export function renderClientList() {
   $('filterInfoText').textContent = byFilter
     ? `${byFilter} ${byFilter === 1 ? 'cliente oculto' : 'clientes ocultos'} pelos filtros.`
     : 'Filtros ativos, mas nenhum cliente foi ocultado.';
+
+  syncSearchTools();
 }
+
+/* #region Ferramentas da busca: limpar campo e localizar cliente aberto (visual) */
+function syncSearchTools() {
+  const clear = $('clientSearchClear');
+  const locate = $('locateClient');
+  if (clear) clear.hidden = !$('clientSearch').value;
+  if (locate) locate.disabled = state.clients.length === 0;
+}
+
+function clearClientSearch() {
+  const input = $('clientSearch');
+  input.value = '';
+  input.dispatchEvent(new Event('input', { bubbles: true })); // avisa quem já escuta o campo
+  renderClientList(); // garante a atualização mesmo sem listener externo
+  input.focus();
+}
+
+function locateCurrentClient() {
+  const btn = $('locateClient');
+  const nope = () => {
+    btn.classList.remove('nope');
+    void btn.offsetWidth;
+    btn.classList.add('nope');
+  };
+  if (!state.ord.includes(state.sel)) return nope(); // oculto por filtro ou "Já trabalhados: ocultar"
+
+  // Se só a busca textual esconde o cliente, limpa a busca para ele reaparecer.
+  if ($('clientSearch').value) {
+    $('clientSearch').value = '';
+    renderClientList();
+  }
+
+  const list = $('clients');
+  const item = list.querySelector(`.client[data-i="${state.sel}"]`);
+  if (!item) return nope();
+
+  const l = list.getBoundingClientRect();
+  const r = item.getBoundingClientRect();
+  const top = list.scrollTop + (r.top - l.top) - (list.clientHeight - r.height) / 2;
+  list.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+
+  item.classList.remove('locate-flash');
+  void item.offsetWidth;
+  item.classList.add('locate-flash');
+}
+
+$('clientSearchClear')?.addEventListener('click', clearClientSearch);
+$('locateClient')?.addEventListener('click', locateCurrentClient);
+$('clientSearch')?.addEventListener('input', syncSearchTools);
+/* #endregion */

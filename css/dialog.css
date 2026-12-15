@@ -71,24 +71,50 @@ body:has(dialog[open]) { overflow: hidden; }
 /* #endregion */
 
 
-/* #region Modal Integração Planilhas: Toggles, Tooltips (?) e Combobox */
+/* #region Modal Integração Planilhas: Checkboxes, Tooltips (?) e Combobox */
+.dlg.dlg-sync { width: min(760px, calc(100vw - 24px)); }
 .sync-body { gap: 16px; }
 
+/* Checkbox padronizado (reset total para ignorar estilos globais de input) */
+.dlg input[type="checkbox"].chk {
+  all: unset;
+  box-sizing: border-box;
+  flex: none;
+  display: inline-block;
+  width: 18px;
+  height: 18px;
+  border: 1.5px solid color-mix(in srgb, var(--muted) 70%, var(--line));
+  border-radius: 5px;
+  background: var(--surface) center / 12px 12px no-repeat;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+}
+/* O check é desenhado no próprio input; elimina qualquer ::before/::after herdado de estilos globais */
+.dlg input[type="checkbox"].chk::before,
+.dlg input[type="checkbox"].chk::after { content: none !important; display: none !important; }
+.dlg input[type="checkbox"].chk:hover:not(:disabled) { border-color: var(--accent); }
+.dlg input[type="checkbox"].chk:checked {
+  background-color: var(--accent);
+  border-color: var(--accent);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E");
+}
+.dlg input[type="checkbox"].chk:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.dlg input[type="checkbox"].chk:disabled { opacity: 0.45; cursor: not-allowed; }
+
+/* Tokens: texto mascarado sem ser type="password" (evita o "Salvar senha?" do navegador) */
+.secret-input { -webkit-text-security: disc; text-security: disc; }
+
+/* Chave geral */
 .sync-master {
   background: var(--surface-2);
   border: 1px solid var(--line);
   border-radius: 10px;
   padding: 12px 14px;
 }
-.sync-switch-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  cursor: pointer;
-}
-.sync-switch-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.sync-switch-title {
+.chk-row { display: flex; align-items: flex-start; gap: 12px; cursor: pointer; }
+.chk-row .chk { margin-top: 1px; }
+.chk-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.chk-title {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -96,69 +122,33 @@ body:has(dialog[open]) { overflow: hidden; }
   font-weight: 600;
   color: var(--ink);
 }
-.sync-switch-info small { font-size: 0.78rem; color: var(--muted); }
+.chk-text small { font-size: 0.78rem; color: var(--muted); }
 
-/* Toggle Switch moderno */
-.toggle-input {
-  appearance: none;
-  -webkit-appearance: none;
-  position: relative;
-  flex: none;
-  width: 40px;
-  height: 22px;
-  margin: 0;
-  border-radius: 999px;
-  background: var(--line);
-  border: 1px solid transparent;
-  cursor: pointer;
-  transition: background 0.18s ease, opacity 0.18s ease;
-}
-.toggle-input::after {
-  content: "";
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  background: #ffffff;
-  box-shadow: 0 1px 3px rgb(0 0 0 / 0.25);
-  transition: transform 0.18s ease;
-}
-.toggle-input:checked { background: var(--accent); }
-.toggle-input:checked::after { transform: translateX(18px); }
-.toggle-input:disabled { opacity: 0.45; cursor: not-allowed; }
-
-.toggle-input.sm { width: 32px; height: 18px; }
-.toggle-input.sm::after { width: 12px; height: 12px; }
-.toggle-input.sm:checked::after { transform: translateX(14px); }
-
+/* Checkbox individual no cabeçalho dos cards */
 .mini-toggle {
+  flex: none;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
   cursor: pointer;
   user-select: none;
 }
 .mini-toggle.is-disabled { opacity: 0.5; cursor: not-allowed; }
-.mini-toggle-lbl {
-  font-size: 0.74rem;
-  font-weight: 600;
-  color: var(--muted);
-}
-.mini-toggle:has(.toggle-input:checked:not(:disabled)) .mini-toggle-lbl { color: var(--accent); }
+.mini-toggle-lbl { font-size: 0.76rem; font-weight: 600; color: var(--muted); white-space: nowrap; }
+.mini-toggle:has(.chk:checked:not(:disabled)) .mini-toggle-lbl { color: var(--accent); }
 
-/* Cards lado a lado para Interna e Externa */
+/* Cards lado a lado, com a mesma altura e o rodapé (Testar script) alinhado */
 .sync-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 14px;
-  align-items: start;
+  align-items: stretch;
 }
 .sync-card {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
+  min-width: 0;
   padding: 14px;
   background: var(--surface);
   border: 1px solid var(--line);
@@ -169,15 +159,11 @@ body:has(dialog[open]) { overflow: hidden; }
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding-bottom: 8px;
+  min-height: 34px;
+  padding-bottom: 10px;
   border-bottom: 1px solid var(--line);
 }
-.sync-card-title {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-}
+.sync-card-title { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
 .sync-card-title h3 { margin: 0; }
 .sub-tag, .opt-tag {
   font-weight: 400;
@@ -186,19 +172,20 @@ body:has(dialog[open]) { overflow: hidden; }
   font-size: 0.72rem;
   color: var(--muted);
 }
-.sync-card .lbl {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
-.sync-card .status { margin: 0; font-size: 0.8rem; }
-.sync-card .status.is-error { color: var(--late); }
-.sync-card-actions {
+.sync-card .field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.sync-card .field input { width: 100%; min-width: 0; }
+.sync-card .lbl { display: inline-flex; align-items: center; gap: 5px; }
+.sync-card-foot {
   display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: 2px;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px dashed var(--line);
 }
+.sync-card-actions { display: flex; align-items: center; gap: 8px; }
+.sync-card .status { margin: 0; min-height: 1.2em; font-size: 0.8rem; line-height: 1.35; }
+.sync-card .status.is-error { color: var(--late); }
 
 /* Ícone de interrogação (?) com tooltip CSS puro */
 .help-tip {

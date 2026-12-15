@@ -3,6 +3,7 @@ import { initCounters, registerClientProgress } from './counters.js';
 import { openDialog } from './dialogs.js';
 import { renderHistory } from './history.js';
 import { initImporter } from './importer.js';
+import { testInternalConnection } from './internalapi.js';
 import { initWelcome } from './welcome.js';
 import { parseSheetText } from './parser.js';
 import {
@@ -18,6 +19,7 @@ import {
   renderClientList
 } from './queue.js';
 import { showSnackbar } from './snackbar.js';
+import { initSendLog, withoutSendLog } from './sendlog.js';
 import { testExternalScript } from './sheettest.js';
 import { initRecords, refreshTime, resetContact, updateSheetsSendUi } from './records.js';
 import { initPrintSim } from './printSim.js';
@@ -357,7 +359,19 @@ function refreshSheetsUi() {
   updateSheetsSendUi();
 }
 
+// Desliga o preenchimento/salvamento do navegador em todos os campos do projeto
+function disableBrowserAutofill() {
+  document.querySelectorAll('input, textarea, select').forEach((el) => {
+    if (el.type === 'checkbox' || el.type === 'radio' || el.type === 'file') return;
+    el.setAttribute('autocomplete', 'off');
+    el.setAttribute('data-lpignore', 'true');
+    el.setAttribute('data-1p-ignore', '');
+  });
+  document.querySelectorAll('form').forEach((f) => f.setAttribute('autocomplete', 'off'));
+}
+
 function initSheetsSync() {
+  disableBrowserAutofill();
   const dlg = $('sheetsSyncDlg');
   const urlEl = $('sheetsWebhookUrl');
   const tokenEl = $('sheetsToken');
@@ -372,10 +386,32 @@ function initSheetsSync() {
   const msg = $('sheetsMsg');
   const extMsg = $('externalMsg');
   const testBtn = $('externalTest');
+  const intTestBtn = $('sheetsTest');
 
   const showMsg = (text, isError = false) => {
     msg.textContent = text;
     msg.classList.toggle('is-error', isError);
+  };
+
+  // Teste da planilha interna via POST { operacao: "TESTE", token } sem gravar registros.
+  const testInternalScript = async (url, token) => {
+    const res = await testInternalConnection({ url, token });
+    if (res.ok) {
+      const extras = [
+        res.planilhaNome ? `Planilha: ${res.planilhaNome}` : '',
+        res.abaNome ? `Aba: ${res.abaNome}` : ''
+      ]
+        .filter(Boolean)
+        .join(' · ');
+      return {
+        status: 'ok',
+        text: extras ? `${res.mensagem} (${extras})` : res.mensagem
+      };
+    }
+    if (res.category === 'timeout' || res.category === 'indeterminate') {
+      return { status: 'warning', text: res.mensagem };
+    }
+    return { status: 'error', text: res.mensagem };
   };
 
   // Sincroniza o estado dos switches individuais com a chave geral
@@ -499,7 +535,7 @@ function initSheetsSync() {
     testBtn.disabled = true;
     extMsg.textContent = '⏳ Testando o script...';
     try {
-      const r = await testExternalScript(url, extTokenEl.value.trim(), extSheetEl.value.trim());
+      const r = await withoutSendLog(() => testExternalScript(url, extTokenEl.value.trim(), extSheetEl.value.trim()));
       const icon = { ok: '✅', warning: '⚠️', opaque: 'ℹ️', error: '❌' }[r.status];
       extMsg.textContent = `${icon} ${r.text}`;
       extMsg.classList.toggle('is-error', r.status === 'error' || r.status === 'warning');
@@ -511,6 +547,30 @@ function initSheetsSync() {
       extMsg.classList.add('is-error');
     } finally {
       testBtn.disabled = false;
+    }
+  });
+
+  intTestBtn.addEventListener('click', async () => {
+    const url = urlEl.value.trim();
+    msg.classList.remove('is-error');
+    if (!isValidSheetsUrl(url)) {
+      showMsg('Cole o link https://script.google.com/macros/s/.../exec da planilha interna para testar.', true);
+      urlEl.focus();
+      return;
+    }
+    intTestBtn.disabled = true;
+    showMsg('⏳ Testando o script...');
+    try {
+      const r = await withoutSendLog(() => testInternalScript(url, tokenEl.value.trim()));
+      const icon = { ok: '✅', warning: '⚠️', opaque: 'ℹ️', error: '❌' }[r.status];
+      showMsg(`${icon} ${r.text}`, r.status === 'error' || r.status === 'warning');
+      showSnackbar(r.text, r.status === 'ok' ? 'success' : r.status === 'error' ? 'error' : 'warning', {
+        title: 'Teste · planilha interna'
+      });
+    } catch {
+      showMsg('❌ Não foi possível executar o teste.', true);
+    } finally {
+      intTestBtn.disabled = false;
     }
   });
 
@@ -761,6 +821,7 @@ function init() {
     } catch {}
   }
 
+  initSendLog();
   initRecords(() => setTab('registro'));
   initSheetsSync();
   initRequests();

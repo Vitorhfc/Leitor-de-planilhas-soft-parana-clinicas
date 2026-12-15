@@ -2,6 +2,8 @@ import { copyQuiet, copyText } from './clipboard.js';
 import { getLastContact } from './history.js';
 import { resetRequestForms } from './requests.js';
 import { showSnackbar } from './snackbar.js';
+import { sendRecordsInBatches, summarizeSend } from './externalapi.js';
+import { sendInternalRecord } from './internalapi.js';
 import {
   externalAutoEnabled,
   getExternalSheet,
@@ -29,7 +31,6 @@ let timeTouched = false;
 let dateTouched = false;
 // Últimos registros gerados (interno: aba Relatório; externo: um por boleto); é o que o botão manual reenvia.
 let lastPayloads = null;
-let sendSeq = 0;
 let genSeq = 0;
 
 /* #region Envio para as planilhas (um destino = uma tabela = um botão e um snackbar próprios) */
@@ -73,16 +74,24 @@ function dropPendingSend() {
   genSeq++;
 }
 
-// no-cors: a resposta é opaca, então só dá para saber que o pedido saiu (não o retorno do script).
-function postTo(target, payload, signal) {
-  const token = target.getToken();
-  return fetch(target.getUrl(), {
-    method: 'POST',
-    mode: 'no-cors',
-    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify(token ? { ...payload, token } : payload),
-    signal
-  });
+function summarizeInternalResult(res) {
+  if (res.ok) {
+    const lineInfo = res.linha ? ` (linha ${res.linha})` : '';
+    return {
+      type: 'success',
+      text: `${res.mensagem}${lineInfo}`
+    };
+  }
+  if (res.category === 'timeout' || res.category === 'indeterminate') {
+    return {
+      type: 'warning',
+      text: res.mensagem
+    };
+  }
+  return {
+    type: 'error',
+    text: res.mensagem
+  };
 }
 
 // O aviso sempre aparece (canto inferior esquerdo) e leva o nome do cliente a que o envio se refere.
@@ -90,7 +99,7 @@ function notify(key, text, type, empresa) {
   showSnackbar(empresa ? `${empresa}: ${text}` : text, type, { title: TARGETS[key].title });
 }
 
-// Envia para UM destino e mostra o aviso só dele. Retorna true quando o pedido saiu.
+// Envia para UM destino e mostra o aviso só dele. Retorna true somente quando a gravação é confirmada.
 async function sendOne(key, payloads, note = '') {
   const target = TARGETS[key];
   if (!target.isEnabled()) return false;
@@ -108,26 +117,49 @@ async function sendOne(key, payloads, note = '') {
   }
 
   const seq = (target.seq = (target.seq || 0) + 1);
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), SEND_TIMEOUT_MS);
+  const external = key === 'externo';
   if (btn) btn.disabled = true;
   status.textContent = `⏳ Enviando para a ${target.label}...`;
 
   try {
-    await postTo(target, payloads[key], ctrl.signal);
-    if (seq === target.seq) status.textContent = `✅ Enviado para a ${target.label}.${note ? ` ${note}` : ''}`;
-    notify(key, `Enviado para a ${target.label}.`, 'success', empresa);
-    return true;
+    if (external) {
+      // Planilha externa: resultado vem do JSON em lotes (comunicacao/ok/resultados).
+      const sent = await sendRecordsInBatches({
+        url: target.getUrl(),
+        token: target.getToken(),
+        aba: payloads.externo.aba,
+        registros: payloads.externo.registros,
+        timeoutMs: SEND_TIMEOUT_MS
+      });
+      const { type, text } = summarizeSend(sent);
+      const icon = type === 'success' ? '✅' : type === 'warning' ? '⚠️' : '❌';
+      if (seq === target.seq) {
+        status.textContent = `${icon} ${text}${type === 'success' && note ? ` ${note}` : ''}`;
+      }
+      notify(key, text, type, empresa);
+      return type === 'success';
+    }
+
+    // Planilha interna: envia um único registro JSON e exige ok === true na resposta da API.
+    const internalRes = await sendInternalRecord({
+      url: target.getUrl(),
+      token: target.getToken(),
+      registro: payloads.interno,
+      timeoutMs: SEND_TIMEOUT_MS
+    });
+    const { type, text } = summarizeInternalResult(internalRes);
+    const icon = type === 'success' ? '✅' : type === 'warning' ? '⚠️' : '❌';
+    if (seq === target.seq) {
+      status.textContent = `${icon} ${text}${type === 'success' && note ? ` ${note}` : ''}`;
+    }
+    notify(key, text, type, empresa);
+    return internalRes.ok === true;
   } catch {
-    const timedOut = ctrl.signal.aborted;
-    const text = timedOut
-      ? `Sem resposta a tempo da ${target.label} (confira antes de reenviar).`
-      : `Falha ao enviar para a ${target.label}.`;
+    const text = `Falha inesperada ao enviar para a ${target.label}.`;
     if (seq === target.seq) status.textContent = `❌ ${text}`;
-    notify(key, text, timedOut ? 'warning' : 'error', empresa);
+    notify(key, text, 'error', empresa);
     return false;
   } finally {
-    clearTimeout(timer);
     if (btn && seq === target.seq) btn.disabled = false;
   }
 }

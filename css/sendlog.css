@@ -1,0 +1,35 @@
+/* Histórico de envios (lateral esquerda) */
+#sendLogPanel .panel-h h2 { display: inline-flex; align-items: center; gap: 8px; }
+.log-count {
+  min-width: 20px; padding: 1px 7px; font: 600 0.72rem/1.4 var(--font-body);
+  text-align: center; color: var(--accent); background: var(--accent-soft); border-radius: 999px;
+}
+.send-log {
+  list-style: none; margin: 0; padding: 0;
+  max-height: 320px; overflow-y: auto; overscroll-behavior: contain;
+  border: 1px solid var(--line); border-radius: 10px;
+}
+.send-log:empty { display: none; }
+.log-item {
+  display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; align-items: center; gap: 10px;
+  padding: 9px 12px; background: var(--surface);
+}
+.log-item + .log-item { border-top: 1px solid var(--line); }
+.log-ico {
+  display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%;
+  font: 700 0.74rem/1 var(--font-body); color: var(--accent); background: var(--accent-soft);
+}
+.log-item.is-error .log-ico, .log-item.is-timeout .log-ico { color: var(--late); background: var(--late-bg); }
+.log-item.is-opaque .log-ico { color: var(--muted); background: var(--surface-2); }
+.log-body { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.log-name { font-size: 0.86rem; font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.log-meta { font-size: 0.74rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.log-item.is-error .log-meta, .log-item.is-timeout .log-meta { color: var(--late); }
+.log-side { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; }
+.log-chip {
+  padding: 1px 7px; font-size: 0.66rem; font-weight: 600; letter-spacing: 0.02em;
+  color: var(--muted); background: var(--surface-2); border: 1px solid var(--line); border-radius: 999px;
+}
+.log-chip.is-externa { color: var(--accent); background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 30%, var(--line)); }
+.log-time { font-size: 0.7rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.send-log-foot { display: flex; justify-content: flex-end; margin-top: 8px; }
