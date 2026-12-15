@@ -143,7 +143,8 @@ SPC-LeitorPlanilha/
 │   ├── printsim.js              # Geração e exportação PNG da simulação via HTML5 Canvas
 │   ├── scriptbuilder.js         # Lógica do simulador de negociação e montagem do roteiro
 │   ├── viewer.js                # Grade virtualizada para inspeção completa da planilha
-│   └── records.js               # Geração de linhas TSV e envio para planilhas interna/externa
+│   ├── records.js               # Geração de linhas TSV e envio para planilhas interna/externa
+│   └── quickgen.js              # Botão "Gerar registros" da barra de abas (atalho do #generateRecords) e sua preferência
 ├── doc/
 │   └── contexto_projeto.md      # Documentação técnica anterior (mantida no diretório doc/)
 └── img/
@@ -160,12 +161,12 @@ SPC-LeitorPlanilha/
 ### 5.1. HTML e Ponto de Entrada
 
 #### `index.html`
-* **Responsabilidade:** Define toda a árvore DOM da aplicação, importa fontes do Google, folhas de estilo (`css/style.css` e `css/sendlog.css`), a biblioteca externa SheetJS (`xlsx.full.min.js`) e o módulo raiz `js/App.js` (atenção ao case no atributo `src="js/App.js"` vs arquivo `js/app.js` no disco).
+* **Responsabilidade:** Define toda a árvore DOM da aplicação, importa fontes do Google, folhas de estilo (`css/style.css` e `css/sendlog.css`), a biblioteca externa SheetJS (`xlsx.full.min.js`) e o módulo raiz `js/App.js` (atenção ao case no atributo `src="js/App.js"` vs arquivo `js/app.js` no disco), seguido de `js/quickgen.js` (módulo independente).
 * **Estruturas principais:**
   * `#welcome`: Overlay modal de onboarding com `#wDrop`, `#wPick`, `#wSkip` e `#wInput`.
   * `.page`: Contém `.top` (cabeçalho com `#agent`, `#btnSettings`, `#btnCounters`, `#btnSheetsSync`, `#btnTheme`) e `.layout` dividido em `.side` e `.main`.
   * `.side`: `#btnView`, `#btnImport`, `#btnClear`, `#sheetPanel` (`#paste`), `#clientsPanel` (`#locateClient`, `#clientSearch`, `#clientSearchClear`, `#sortBy`, `#workedMode`, `#clients`), `#sendLogPanel` (`#sendLogList`).
-  * `.main[data-tab]`: Barra `.workbar` com botões `.tab` (`cliente`, `roteiro`, `registro`), `#wbName`, `.js-prev`, `.js-next`; painéis `#clientPanel`, `#histPanel`, `#rotTab` (`#requestPanel`, `#simPanel`, `#scriptPanel`) e `#recordPanel`.
+  * `.main[data-tab]`: Barra `.workbar` com botões `.tab` (`cliente`, `roteiro`, `registro`), `#wbName`, `.js-prev`, `#quickGenerate`, `.js-next`; painéis `#clientPanel`, `#histPanel`, `#rotTab` (`#requestPanel`, `#simPanel`, `#scriptPanel`) e `#recordPanel`.
   * Modais `<dialog>`: `#settingsDlg`, `#sheetsSyncDlg`, `#sheetDlg`, `#counterDlg` e overlay `#viewer`.
 
 ---
@@ -286,6 +287,10 @@ SPC-LeitorPlanilha/
 * **Responsabilidade:** Modal `#viewer` ("Ver tabela") com renderização virtualizada de linhas (`ROW_H = 28px`) para suportar planilhas grandes sem travar o DOM, colunas fixas à esquerda (`Linha` e `Cliente`), busca, filtros de linhas ignoradas/vazias, gaveta de filtros avançados (`#vFilters`) e seleção de cliente por duplo clique.
 * **Funções exportadas:** `buildView()`, `syncFilterForm(stats)`, `initViewer(onChange, onPick)`.
 
+#### `js/quickgen.js`
+* **Responsabilidade:** Botão `#quickGenerate` ("Gerar registros") na `.workbar`, entre `.js-prev` e `.js-next`. Ao clicar, executa `document.getElementById('generateRecords').click()`, reaproveitando todo o fluxo da aba Registro (valores já preenchidos lá, cópia, envio automático), sem precisar abrir a aba. Se o fluxo existente trocar de aba, volta para a aba anterior. Exibe "Gerado ✓" por 1,5 s. Não faz nada sem clientes carregados.
+* **Preferência:** checkbox `#showQuickGen` em Preferências > Geral, persistido em `rc-botao-gerar-rapido` (`'1'` padrão = visível, `'0'` = oculto via atributo `hidden`). Depende de `state.js` (`getStorage`, `setStorage`, `state`).
+
 #### `js/records.js`
 * **Responsabilidade:** Monta os registros de contato na aba **Registro** (TSV para colagem manual e payloads JSON para envio automático/manual), copia automaticamente o bloco externo para a área de transferência ao gerar e dispara o envio para as planilhas interna e externa.
 * **Funções exportadas:** `updateSheetsSendUi()`, `refreshTime()`, `resetContact()`, `generateRecords()`, `initRecords(showRecordTab)` e `sendToSheet(...)` (uso interno/exportado).
@@ -329,7 +334,7 @@ SPC-LeitorPlanilha/
 
 ### 6.3. Atendimento e Geração de Registros (`records.js`)
 1. O operador revisa contatos/boletos marcados na aba **Cliente**, consulta ou simula condições na aba **Roteiro** (podendo baixar/copiar imagem da simulação ou gerar pedido ao setor) e preenche o resultado na aba **Registro**.
-2. Ao clicar em **Gerar conteúdo das duas tabelas** (`#generateRecords`):
+2. Ao clicar em **Gerar conteúdo das duas tabelas** (`#generateRecords`) — ou no atalho **Gerar registros** (`#quickGenerate`, `js/quickgen.js`) da barra de abas, que dispara o mesmo clique sem abrir a aba Registro:
    * Monta o texto TSV do **Controle externo** (`#internalOutput`: 1 linha por boleto marcado) e do **Controle interno** (`#externalOutput`: 1 linha consolidada).
    * Copia automaticamente o conteúdo de `#internalOutput` para a área de transferência via `copyQuiet()`.
    * Se o envio automático mestre (`rc-sheets-auto`) e ao menos um destino individual (`rc-sheets-auto-internal` ou `rc-sheets-auto-external`) estiverem ativos com URL válida, dispara `sendToSheet(...)` em paralelo para os destinos habilitados.
@@ -450,6 +455,7 @@ SPC-LeitorPlanilha/
 | `rc-imported-sheets` | `app.js`, `importer.js` | JSON array de strings com nomes das abas do Excel |
 | `rc-ocultar-colar` | `app.js` | `'1'` ou `'0'` |
 | `rc-zero-ddd` | `app.js` | `'1'` ou `'0'` |
+| `rc-botao-gerar-rapido` | `quickgen.js` | `'1'` (padrão) ou `'0'` — mostra/oculta o botão "Gerar registros" da barra de abas |
 | `rc-desc-min` / `rc-desc-max` / `rc-parcelas-max` | `state.js`, `scriptbuilder.js` | Números serializados (padrões `'20'`, `'50'`, `'6'`) |
 | `rc-sheets-url` / `rc-sheets-token` | `state.js`, `app.js`, `records.js`, `sendlog.js` | URL `/exec` e token da planilha interna |
 | `rc-external-url` / `rc-external-token` / `rc-external-sheet` | `state.js`, `app.js`, `records.js`, `sendlog.js` | URL `/exec`, token e aba da planilha externa |
@@ -530,4 +536,5 @@ SPC-LeitorPlanilha/
 | Data | Alterações Documentais Realizadas | Arquivos / Áreas Analisados |
 | :--- | :--- | :--- |
 | 2026-12-15 | Criação inicial completa do `Contexto_do_Projeto.md` na raiz do projeto a partir da análise integral do repositório `SPC-LeitorPlanilha.zip`. | Todos os 39 arquivos extraídos do ZIP (`index.html`, 15 arquivos em `css/`, 20 arquivos em `js/`, `doc/contexto_projeto.md` e inventário de `img/`). |
+| 2026-12-15 | Botão `#quickGenerate` ("Gerar registros") entre Anterior e Próximo cliente, atalho do `#generateRecords`; opção `#showQuickGen` em Preferências (`rc-botao-gerar-rapido`); novo `js/quickgen.js`. | `index.html`, `css/modules.css`, `js/quickgen.js`. |
 | 2026-12-15 | Aba Clientes: botão de ícone "localizar cliente aberto" (`#locateClient`) e botão próprio para limpar a busca (`#clientSearchClear`, substitui o "x" nativo). Documentados em 5.1 e `queue.js`. | `index.html`, `js/queue.js`, `css/modules.css`. |

@@ -214,6 +214,8 @@
           <p class="wb-name" id="wbName" hidden></p>
           <div class="cl-actions">
             <button type="button" class="btn js-prev">&larr; Anterior</button>
+            <button type="button" class="btn" id="quickGenerate"
+              title="Gera os registros com os valores preenchidos na aba Registro">Gerar registros</button>
             <button type="button" class="btn primary js-next">Próximo cliente &rarr;</button>
           </div>
         </div>
@@ -640,6 +642,11 @@
               <span class="opt-t">Zero antes do DDD<small>“Copiar com DDD” copia 041999999999 em vez de
                   41999999999.</small></span>
             </label>
+            <label class="opt" for="showQuickGen">
+              <input type="checkbox" id="showQuickGen" checked>
+              <span class="opt-t">Mostrar botão “Gerar registros” na barra<small>Atalho entre “Anterior” e “Próximo cliente”
+                  que gera os registros sem abrir a aba Registro.</small></span>
+            </label>
             <label class="opt" for="hidePaste">
               <input type="checkbox" id="hidePaste" checked>
               <span class="opt-t">Ocultar “Colar da planilha” ao importar<small>Só visual: o campo some quando a
@@ -1048,6 +1055,7 @@
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <script type="module" src="js/App.js"></script>
+  <script type="module" src="js/quickgen.js"></script>
 </body>
 
 </html>

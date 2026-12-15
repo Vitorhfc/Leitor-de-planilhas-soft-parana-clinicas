@@ -155,6 +155,7 @@
 .tab:hover { color: var(--ink); }
 .tab[aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); }
 .workbar .cl-actions { margin-left: 0; }
+.cl-actions .btn[hidden] { display: none; }
 .main > .panel { scroll-margin-top: 76px; }
 
 .main:not([data-tab="cliente"]) :is(#clientPanel, #histPanel) { display: none; }
