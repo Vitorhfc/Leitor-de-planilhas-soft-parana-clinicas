@@ -350,6 +350,9 @@
                     <div class="field"><label class="lbl" for="reqParcelamentoParcelas">Quantidade de
                         parcelas</label><input type="number" id="reqParcelamentoParcelas" min="1" max="6" step="1"
                         data-request-field="Quantidade de parcelas" required></div>
+                    <div class="field wide" hidden><label class="lbl" for="reqParcelamentoBlocos">Condições por
+                        bloco</label><textarea id="reqParcelamentoBlocos" rows="6" readonly
+                        data-request-field="Condições por bloco"></textarea></div>
                     <div class="field"><label class="lbl" for="reqParcelamentoVenc">Vencimento do
                         parcelamento</label><input type="date" id="reqParcelamentoVenc"
                         data-request-field="Data de vencimento para o parcelamento" required></div>
@@ -422,7 +425,10 @@
                   <div class="sim-card"><span>Total de juros</span><b id="simJur">R$ 0,00</b></div>
                   <div class="sim-card"><span>Valor total atualizado</span><b id="simTot">R$ 0,00</b></div>
                 </div>
-                <div class="sim-ctrl">
+                <label class="check mt-12" for="simBlockMode"><input type="checkbox" id="simBlockMode"> Separar
+                  parcelas em blocos</label>
+                <div id="simBlocks" hidden></div>
+                <div class="sim-ctrl" id="simSingle">
                   <div class="field">
                     <label class="check" for="simDiscOn"><input type="checkbox" id="simDiscOn"> Aplicar desconto sobre
                       os juros</label>
@@ -443,9 +449,11 @@
                   <div class="sim-card"><span>Desconto concedido</span><b id="simDesc">R$ 0,00</b></div>
                   <div class="sim-card"><span>Juros finais</span><b id="simJurFinal">R$ 0,00</b></div>
                   <div class="sim-card"><span>Valor total negociado</span><b id="simTotNeg">R$ 0,00</b></div>
-                  <div class="sim-card hi"><span id="simParcLbl">Valor de cada parcela</span><b id="simParc">R$ 0,00</b>
+                  <div class="sim-card hi" id="simParcCard"><span id="simParcLbl">Valor de cada parcela</span><b id="simParc">R$ 0,00</b>
                   </div>
                 </div>
+                <button type="button" class="btn primary mt-12" id="simGenerate">Gerar registro e preencher
+                  pedido</button>
                 <div class="btns right mt-12">
                   <button type="button" class="btn sm" id="simPrintDownload">Baixar imagem</button>
                   <button type="button" class="btn sm primary" id="simPrintCopy">Copiar imagem</button>
@@ -1054,7 +1062,7 @@
   </div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-  <script type="module" src="js/App.js"></script>
+  <script type="module" src="js/app.js"></script>
   <script type="module" src="js/quickgen.js"></script>
 </body>
 

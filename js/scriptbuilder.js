@@ -1,10 +1,11 @@
 import { clampPct, resetSim, sanitizeNegotiation, saveNegotiation, loadNegotiation, state } from './state.js';
+import { initBlocks, renderBlocks } from './simblocks.js';
+import { blockText, calcBlocks, calcCond, dateBr, isBlockMode, pctTxt, sumBlocks } from './simcalc.js';
 import { $, M, V, brl, esc, fmt, hasJuros, listJoin, sumOf, getToday, toHtml, toPlain } from './utils.js';
 
 const TAG = { say: 'Fala', do: 'Registrar', hint: 'Se pedir', rule: 'Regra' };
 
 const round2 = (n) => Math.round(n * 100) / 100;
-const pctTxt = (p) => `${+Number(p).toFixed(2)}`.replace('.', ',') + '%';
 
 /* ---------- Simulação ---------- */
 
@@ -22,19 +23,8 @@ function ensureSimClient() {
   }
 }
 
-// Desconto incide SOMENTE sobre os juros. Total negociado = títulos + juros com desconto.
 export function calcSim(inc) {
-  const jur = sumOf(inc, 'juros');
-  const soma = sumOf(inc, 'titulo') + jur;
-  const tot = soma > 0 ? soma : sumOf(inc);
-  const tit = round2(tot - jur);
-  const s = state.sim;
-  const pct = s.discOn && jur > 0 ? clampPct(s.discPct) : 0;
-  const desc = round2((jur * pct) / 100);
-  const jurFinal = round2(jur - desc);
-  const totNeg = round2(tit + jurFinal);
-  const n = Math.min(Math.max(1, Math.floor(s.parcelas) || 1), state.negotiation.maxParcelas);
-  return { tit, jur, tot, pct, desc, jurFinal, totNeg, n, parcela: totNeg / n };
+  return calcCond(inc, state.sim);
 }
 
 function syncSimControls(r) {
@@ -84,6 +74,13 @@ export function renderSim() {
   $('simParc').textContent = brl.format(r.parcela);
   $('simParcLbl').textContent = r.n > 1 ? `Valor de cada parcela (${r.n}x)` : 'Valor da parcela (à vista, 1x)';
   syncSimControls(r);
+  if (isBlockMode()) {
+    const t = sumBlocks(calcBlocks(c));
+    $('simDesc').textContent = brl.format(t.desc);
+    $('simJurFinal').textContent = brl.format(t.jurFinal);
+    $('simTotNeg').textContent = brl.format(t.totNeg);
+  }
+  renderBlocks();
 }
 
 /* ---------- Limites nos formulários de Pedido ao setor ---------- */
@@ -116,15 +113,43 @@ function setField(id, val) {
   el.dispatchEvent(new Event('input', { bubbles: true }));
 }
 
+// No Parcelamento, blocos com condições diferentes não cabem em um só campo de desconto/parcelas:
+// esses campos são desativados e o detalhamento vai em "Condições por bloco".
+function syncRequestBlocks() {
+  const blocks = calcBlocks(state.clients[state.sel]);
+  const multi = blocks.length > 1;
+  const { disc, par } = REQ_FIELDS.PARCELAMENTO;
+  const detail = $('reqParcelamentoBlocos');
+  [disc, par].forEach((id) => {
+    $(id).disabled = multi;
+    if (multi) $(id).value = '';
+  });
+  if (multi) document.querySelector('[data-request-form="PARCELAMENTO"] [data-discount-hint]').textContent = '';
+  detail.closest('.field').hidden = !multi;
+  detail.value = multi
+    ? [...blocks.map(blockText), `Total negociado: ${brl.format(sumBlocks(blocks).totNeg)}`].join('\n')
+    : '';
+}
+
 // Só pré-preenche se o operador mexeu no simulador para este cliente.
 export function prefillRequest(type) {
   const f = REQ_FIELDS[type];
   if (!f || !state.clients[state.sel]) return;
   ensureSimClient();
+  if (type === 'PARCELAMENTO') syncRequestBlocks();
   if (!state.sim.touched) return;
-  const r = calcSim(currentInc());
-  if (r.pct > 0) setField(f.disc, r.pct);
+  const blocks = calcBlocks(state.clients[state.sel]);
+  if (isBlockMode() && blocks.length !== 1) {
+    const dates = blocks.map((b) => b.venc);
+    if (type === 'PARCELAMENTO' && dates.length && dates.every(Boolean)) {
+      setField('reqParcelamentoVenc', dates.sort()[0]);
+    }
+    return;
+  }
+  const r = isBlockMode() ? blocks[0] : calcSim(currentInc());
+  setField(f.disc, r.pct > 0 ? r.pct : '');
   setField(f.par, r.n);
+  if (r.venc && type === 'PARCELAMENTO') setField('reqParcelamentoVenc', r.venc);
 }
 
 /* ---------- Inicialização e eventos ---------- */
@@ -153,6 +178,8 @@ export function initSim(onChange = renderScript) {
     onChange();
   };
   ['cfgDiscMin', 'cfgDiscMax', 'cfgMaxParc'].forEach((id) => $(id).addEventListener('change', onCfg));
+
+  initBlocks(onChange);
 
   const touch = () => {
     state.sim.touched = true;
@@ -235,7 +262,8 @@ export function buildScript() {
   const dMin = pctTxt(neg.discMin);
   const dMax = pctTxt(neg.discMax);
   const r = calcSim(inc);
-  const simActive = r.pct > 0 || r.n > 1;
+  const blocks = calcBlocks(c);
+  const simActive = !isBlockMode() && (r.pct > 0 || r.n > 1);
 
   const negotiation = [
     {
@@ -260,6 +288,8 @@ export function buildScript() {
     });
   }
 
+  blocks.forEach((b) => negotiation.push({ k: 'rule', t: `Simulação atual. ${V(blockText(b))}.` }));
+
   negotiation.push({
     k: 'say',
     t: `Compreendo perfeitamente, ${N}. Consigo te ajudar com uma condição especial: um desconto sobre os juros e, se preferir, o parcelamento em até ${maxP} vezes, com pagamento por depósito em conta. Qual dessas opções fica melhor para você?`
@@ -269,6 +299,20 @@ export function buildScript() {
     negotiation.push({
       k: 'say',
       t: `Posso fechar o valor total em ${V(brl.format(r.totNeg))}${r.pct > 0 ? `, já com ${V(pctTxt(r.pct))} de desconto sobre os juros` : ''}, ${r.n > 1 ? `em ${V(r.n + ' parcelas')} de ${V(brl.format(r.parcela))}` : 'em parcela única'}, com pagamento por depósito em conta. Fica bom para você?`
+    });
+  }
+
+  if (blocks.length) {
+    const partes = blocks.map((b) => {
+      const datas = listJoin(b.items.map((i) => fmt(i.venc)));
+      const desc = b.pct > 0 ? `, com ${V(pctTxt(b.pct))} de desconto sobre os juros` : '';
+      const pag = b.n > 1 ? `em ${V(b.n + ' parcelas')} de ${V(brl.format(b.parcela))}` : 'à vista';
+      const venc = b.venc ? `, com ${b.n > 1 ? 'primeiro vencimento' : 'vencimento'} em ${V(dateBr(b.venc))}` : '';
+      return `para o vencimento de ${V(datas)}, ${V(brl.format(b.totNeg))} ${pag}${desc}${venc}`;
+    });
+    negotiation.push({
+      k: 'say',
+      t: `Posso fechar assim: ${partes.join('; ')}. No total, ${V(brl.format(sumBlocks(blocks).totNeg))}, com pagamento por depósito em conta. Fica bom para você?`
     });
   }
 
@@ -317,6 +361,7 @@ export function buildScript() {
 
 export function renderScript() {
   renderSim();
+  if (state.clients[state.sel]) syncRequestBlocks();
   const secs = buildScript();
   $('scriptBody').innerHTML = secs
     .map(

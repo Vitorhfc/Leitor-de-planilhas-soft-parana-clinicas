@@ -12,6 +12,71 @@ export const KEEP_SHEET_KEY = 'rc-manter-planilha';
 export const SHEET_SRC_KEY = 'rc-planilha-origem';
 export const HIDE_PASTE_KEY = 'rc-ocultar-colar';
 
+const SHEET_DB_NAME = 'rc-sheet-storage';
+const SHEET_DB_VERSION = 1;
+const SHEET_STORE_NAME = 'sheets';
+const SHEET_DB_RECORD = 'main';
+
+function openSheetDB() {
+  return new Promise((resolve, reject) => {
+    if (!('indexedDB' in window)) {
+      reject(new Error('IndexedDB não está disponível neste navegador.'));
+      return;
+    }
+    const request = indexedDB.open(SHEET_DB_NAME, SHEET_DB_VERSION);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains(SHEET_STORE_NAME)) db.createObjectStore(SHEET_STORE_NAME);
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error || new Error('Não foi possível abrir o armazenamento.'));
+  });
+}
+
+async function saveSheetToDB(value) {
+  const db = await openSheetDB();
+  try {
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(SHEET_STORE_NAME, 'readwrite');
+      tx.objectStore(SHEET_STORE_NAME).put(value, SHEET_DB_RECORD);
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error || new Error('Falha ao salvar a planilha.'));
+      tx.onabort = () => reject(tx.error || new Error('Gravação da planilha cancelada.'));
+    });
+  } finally {
+    db.close();
+  }
+}
+
+async function readSheetFromDB() {
+  const db = await openSheetDB();
+  try {
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction(SHEET_STORE_NAME, 'readonly');
+      const request = tx.objectStore(SHEET_STORE_NAME).get(SHEET_DB_RECORD);
+      request.onsuccess = () => resolve(request.result ?? null);
+      request.onerror = () => reject(request.error || new Error('Falha ao ler a planilha salva.'));
+    });
+  } finally {
+    db.close();
+  }
+}
+
+export async function deleteSavedSheet() {
+  const db = await openSheetDB();
+  try {
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(SHEET_STORE_NAME, 'readwrite');
+      tx.objectStore(SHEET_STORE_NAME).delete(SHEET_DB_RECORD);
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error || new Error('Falha ao apagar a planilha salva.'));
+      tx.onabort = () => reject(tx.error || new Error('Remoção da planilha cancelada.'));
+    });
+  } finally {
+    db.close();
+  }
+}
+
 // 'import' quando os dados vieram de um arquivo; 'paste' quando foram colados (ou não há dados).
 let sheetSource = 'paste';
 let welcome;
@@ -39,20 +104,26 @@ export function syncPastePanel() {
   $('sheetPanel').hidden = hide;
 }
 
-// Grava (ou apaga) a planilha colada/importada no localStorage, conforme a opção das preferências.
-export function persistSheet() {
+// Grava (ou apaga) a planilha no IndexedDB, adequado para arquivos grandes.
+export async function persistSheet() {
   if (!$('keepSheet').checked) return;
   const txt = $('paste').value;
   if (!txt.trim()) {
-    removeStorage(SHEET_KEY);
-    removeStorage(SHEET_SRC_KEY);
+    try {
+      await deleteSavedSheet();
+      removeStorage(SHEET_SRC_KEY);
+    } catch {
+      $('status').textContent += ' · Não foi possível remover a planilha salva.';
+    }
     return;
   }
   try {
-    localStorage.setItem(SHEET_KEY, txt);
+    await saveSheetToDB(txt);
     setStorage(SHEET_SRC_KEY, sheetSource);
-  } catch {
-    $('status').textContent += ' · Planilha grande demais para salvar no navegador.';
+    // Remove eventual cópia antiga do Local Storage (pode estar ausente ou ser pequena).
+    removeStorage(SHEET_KEY);
+  } catch (error) {
+    $('status').textContent += ` · Não foi possível salvar a planilha: ${error.message}`;
   }
 }
 
@@ -152,17 +223,31 @@ export function importSheet(tsv) {
   });
 }
 
-// Restaura a planilha salva (se a preferência estiver ativa). Retorna true quando havia dados.
-export function restoreSavedSheet() {
-  const savedSheet = $('keepSheet').checked ? getStorage(SHEET_KEY) : null;
-  if (!savedSheet) return false;
-  $('paste').value = savedSheet;
-  sheetSource = getStorage(SHEET_SRC_KEY) === 'import' ? 'import' : 'paste';
+// Restaura a planilha salva no IndexedDB. Também migra uma eventual cópia legada.
+export async function restoreSavedSheet() {
+  if (!$('keepSheet').checked) return false;
   try {
-    const savedTabList = JSON.parse(getStorage(IMPORTED_SHEETS_KEY, '[]'));
-    if (Array.isArray(savedTabList)) state.importedSheets = savedTabList;
-  } catch {}
-  return true;
+    let savedSheet = await readSheetFromDB();
+    if (!savedSheet) {
+      const legacySheet = getStorage(SHEET_KEY);
+      if (legacySheet) {
+        await saveSheetToDB(legacySheet);
+        savedSheet = legacySheet;
+        removeStorage(SHEET_KEY);
+      }
+    }
+    if (!savedSheet) return false;
+    $('paste').value = savedSheet;
+    sheetSource = getStorage(SHEET_SRC_KEY) === 'import' ? 'import' : 'paste';
+    try {
+      const savedTabList = JSON.parse(getStorage(IMPORTED_SHEETS_KEY, '[]'));
+      if (Array.isArray(savedTabList)) state.importedSheets = savedTabList;
+    } catch {}
+    return true;
+  } catch (error) {
+    $('status').textContent = `Não foi possível restaurar a planilha salva: ${error.message}`;
+    return false;
+  }
 }
 
 export function initialParse(restored) {

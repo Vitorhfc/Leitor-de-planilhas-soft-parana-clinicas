@@ -63,7 +63,7 @@ const REQUEST_TEXT = {
 function buildRequest(kind) {
   const c = state.clients[state.sel];
   const form = document.querySelector(`[data-request-form="${kind}"]`);
-  const fields = form ? Array.from(form.querySelectorAll('[data-request-field]')) : [];
+  const fields = form ? Array.from(form.querySelectorAll('[data-request-field]:not(:disabled)')) : [];
   const details = fields
     .map((field) => {
       let value = field.value.trim();
@@ -78,7 +78,8 @@ function buildRequest(kind) {
           value = jur ? `${pct}% (${brl.format((jur * pct) / 100)})` : `${pct}%`;
         }
       }
-      return value ? `${field.getAttribute('data-request-field')}: ${value}` : '';
+      const sep = field.tagName === 'TEXTAREA' ? ':\n' : ': ';
+      return value ? `${field.getAttribute('data-request-field')}${sep}${value}` : '';
     })
     .filter(Boolean);
 
@@ -126,8 +127,10 @@ export function resetRequestForms() {
   document.querySelectorAll('[data-request-form]').forEach((form) => {
     delete form.dataset.filled;
     form.hidden = true;
-    form.querySelectorAll('input').forEach((field) => {
+    form.querySelectorAll('input, textarea').forEach((field) => {
       field.value = '';
+      field.disabled = false;
+      if (field.tagName === 'TEXTAREA') field.closest('.field').hidden = true;
     });
     form.querySelectorAll('[data-discount-hint]').forEach((h) => {
       h.textContent = '';
@@ -139,6 +142,38 @@ export function resetRequestForms() {
   $('quickMsg').textContent = '';
 }
 
+export function openRequest(kind) {
+  document.querySelectorAll('[data-request]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.request === kind)));
+  document.querySelectorAll('[data-request-form]').forEach((form) => {
+    form.hidden = form.getAttribute('data-request-form') !== kind;
+  });
+  const activeForm = document.querySelector(`[data-request-form="${kind}"]`);
+  if (activeForm) fillRequestForm(activeForm);
+  prefillRequest(kind);
+  $('requestPreview').hidden = true;
+  $('quickMsg').textContent = '';
+}
+
+// Valida, mostra e copia a mensagem. Retorna false se faltar algum campo.
+export function submitRequest(kind) {
+  const form = document.querySelector(`[data-request-form="${kind}"]`);
+  if (!form) return false;
+
+  const invalidField = form.querySelector('input:invalid');
+  if (invalidField) {
+    $('requestPreview').hidden = true;
+    invalidField.reportValidity();
+    invalidField.focus();
+    return false;
+  }
+
+  const text = buildRequest(kind);
+  $('requestPreview').textContent = text;
+  $('requestPreview').hidden = false;
+  copyText(text, REQUEST_TEXT[kind], 'quickMsg');
+  return true;
+}
+
 export function initRequests() {
   $('requestPanel').addEventListener('input', (e) => {
     const f = e.target;
@@ -148,37 +183,9 @@ export function initRequests() {
 
   $('requestPanel').addEventListener('click', (e) => {
     const requestButton = e.target.closest('[data-request]');
-    if (requestButton) {
-      const kind = requestButton.getAttribute('data-request');
-      document.querySelectorAll('[data-request]').forEach((b) => b.setAttribute('aria-pressed', String(b === requestButton)));
-      document.querySelectorAll('[data-request-form]').forEach((form) => {
-        form.hidden = form.getAttribute('data-request-form') !== kind;
-      });
-      const activeForm = document.querySelector(`[data-request-form="${kind}"]`);
-      if (activeForm) fillRequestForm(activeForm);
-      prefillRequest(kind);
-      $('requestPreview').hidden = true;
-      $('quickMsg').textContent = '';
-      return;
-    }
+    if (requestButton) return openRequest(requestButton.getAttribute('data-request'));
 
     const generateButton = e.target.closest('[data-generate-request]');
-    if (!generateButton) return;
-
-    const kind = generateButton.getAttribute('data-generate-request');
-    const form = document.querySelector(`[data-request-form="${kind}"]`);
-    if (!form) return;
-
-    const invalidField = form.querySelector(':invalid');
-    if (invalidField) {
-      invalidField.reportValidity();
-      invalidField.focus();
-      return;
-    }
-
-    const text = buildRequest(kind);
-    $('requestPreview').textContent = text;
-    $('requestPreview').hidden = false;
-    copyText(text, REQUEST_TEXT[kind], 'quickMsg');
+    if (generateButton) submitRequest(generateButton.getAttribute('data-generate-request'));
   });
 }

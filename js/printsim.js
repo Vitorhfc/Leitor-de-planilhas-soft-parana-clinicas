@@ -1,5 +1,6 @@
 import { say } from './clipboard.js';
 import { calcSim } from './scriptBuilder.js';
+import { calcBlocks, dateBr, pctTxt, sumBlocks } from './simcalc.js';
 import { state } from './state.js';
 import { $, brl, fmt, getToday } from './utils.js';
 
@@ -22,8 +23,6 @@ const PAD = 32;
 const GAP = 12;
 const SCALE = 2;
 const MSG = 'simPrintMsg';
-
-const pctTxt = (p) => `${+Number(p).toFixed(2)}`.replace('.', ',') + '%';
 
 function roundRect(ctx, x, y, w, h, r) {
   ctx.beginPath();
@@ -107,7 +106,9 @@ async function renderCanvas() {
   await loadFonts();
 
   const hasDisc = r.pct > 0;
-  const H = 560;
+  const blocks = calcBlocks(c);
+  const BLOCK_H = 108;
+  const H = blocks.length ? 390 + blocks.length * BLOCK_H : 560;
 
   const canvas = document.createElement('canvas');
   canvas.width = W * SCALE;
@@ -149,6 +150,28 @@ async function renderCanvas() {
   y += 22;
   dashed(ctx, y);
 
+  if (blocks.length) {
+    y += 14;
+    blocks.forEach((b) => {
+      const dates = b.items.map((i) => fmt(i.venc)).join(', ');
+      const disc = b.pct > 0 ? `${pctTxt(b.pct)} de desconto nos juros` : 'sem desconto';
+      const first = b.venc ? ` · ${b.n > 1 ? "1º venc." : "venc."} ${dateBr(b.venc)}` : '';
+      const pay = b.n > 1 ? `${b.n}x de ${brl.format(b.parcela)}` : `${brl.format(b.totNeg)} à vista`;
+      drawCard(ctx, PAD, y, W - PAD * 2, 96, `Vencimentos: ${dates}`, pay, true);
+      ctx.fillStyle = C.muted;
+      fitText(ctx, `Total ${brl.format(b.totNeg)} · ${disc}${first}`, W - PAD * 2 - 32, 13, 400, BODY);
+      ctx.fillText(`Total ${brl.format(b.totNeg)} · ${disc}${first}`, PAD + 16, y + 86);
+      y += BLOCK_H;
+    });
+    const t = sumBlocks(blocks);
+    y = drawRow(ctx, y, [
+      ['Desconto concedido', brl.format(t.desc)],
+      ['Juros finais', brl.format(t.jurFinal)],
+      ['Valor total negociado', brl.format(t.totNeg)]
+    ]);
+    return drawFooter(ctx, y, canvas);
+  }
+
   // Condição aplicada
   y += 34;
   ctx.fillStyle = C.ink;
@@ -175,7 +198,10 @@ async function renderCanvas() {
   drawCard(ctx, PAD, y, W - PAD * 2, 96, lbl, brl.format(r.parcela), true);
   y += 96;
 
-  // Rodapé
+  return drawFooter(ctx, y, canvas);
+}
+
+function drawFooter(ctx, y, canvas) {
   ctx.fillStyle = C.muted;
   fitText(ctx, 'Valores sujeitos à confirmação e à data de pagamento.', W - PAD * 2, 12, 400, BODY);
   ctx.fillText('Valores sujeitos à confirmação e à data de pagamento.', PAD, y + 36);

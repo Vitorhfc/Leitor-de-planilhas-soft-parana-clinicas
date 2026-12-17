@@ -1,5 +1,5 @@
 import { renderClient } from './client-renderer.js';
-import { HIDE_PASTE_KEY, KEEP_SHEET_KEY, SHEET_KEY, SHEET_SRC_KEY, persistSheet, syncPastePanel } from './sheet-data.js';
+import { HIDE_PASTE_KEY, KEEP_SHEET_KEY, SHEET_SRC_KEY, deleteSavedSheet, persistSheet, syncPastePanel } from './sheet-data.js';
 import { renderScript } from './scriptBuilder.js';
 import { getStorage, removeStorage, setStorage } from './state.js';
 import { $ } from './utils.js';
@@ -68,7 +68,9 @@ export function bindPreferenceEvents() {
     setStorage(KEEP_SHEET_KEY, on ? '1' : '0');
     if (on) persistSheet();
     else {
-      removeStorage(SHEET_KEY);
+      deleteSavedSheet().catch(() => {
+        $('status').textContent = 'Não foi possível apagar a planilha salva do navegador.';
+      });
       removeStorage(SHEET_SRC_KEY);
     }
   });

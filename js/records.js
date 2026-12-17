@@ -199,7 +199,8 @@ export function resetContact() {
   dropPendingSend();
 }
 
-export function generateRecords() {
+// local: só monta as tabelas, sem mexer na área de transferência nem enviar às planilhas.
+export function generateRecords({ local = false } = {}) {
   const c = state.clients[state.sel];
   if (!c) {
     $('recordStatus').textContent = 'Selecione um cliente antes de gerar.';
@@ -264,6 +265,11 @@ export function generateRecords() {
   const gen = ++genSeq;
   const summary = `${selected.length} ${selected.length === 1 ? 'linha externa gerada' : 'linhas externas geradas'} e 1 registro interno.`;
   $('recordStatus').textContent = `${summary} Copie cada bloco e cole na primeira célula da respectiva área da planilha.`;
+
+  if (local) {
+    $('recordStatus').textContent = `${summary} Nada foi enviado: confira e use os botões de cada tabela.`;
+    return;
+  }
 
   // O controle externo (#internalOutput, labels invertidos) já vai direto para a área de transferência.
   copyQuiet(internal).then((ok) => {

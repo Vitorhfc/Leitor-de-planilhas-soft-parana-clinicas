@@ -23,7 +23,7 @@ export const state = {
   // Regras vigentes de negociação (persistidas em rc-desc-min, rc-desc-max, rc-parcelas-max)
   negotiation: { ...NEG_DEFAULTS },
   // Simulação do cliente atual (só em memória; resetada ao trocar de cliente)
-  sim: { key: null, discOn: false, discPct: NEG_DEFAULTS.discMin, parcelas: 1, touched: false }
+  sim: { key: null, discOn: false, discPct: NEG_DEFAULTS.discMin, parcelas: 1, touched: false, blocks: null, assign: {} }
 };
 
 export function getStorage(key, fallback = null) {
@@ -80,7 +80,7 @@ export function clampPct(p) {
 }
 
 export function resetSim() {
-  state.sim = { key: null, discOn: false, discPct: state.negotiation.discMin, parcelas: 1, touched: false };
+  state.sim = { key: null, discOn: false, discPct: state.negotiation.discMin, parcelas: 1, touched: false, blocks: null, assign: {} };
 }
 
 /* #region Integração opcional com Google Apps Script (planilha Relatório) */

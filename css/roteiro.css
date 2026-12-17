@@ -116,3 +116,21 @@ details.group:not([open]) > summary.group-h .g-sub { display: none; }
   .req-panel .request-form .fields.auto { grid-template-columns: minmax(0, 1fr); }
 }
 /* #endregion */
+
+/* #region Simulador em blocos */
+#simBlocks { display: flex; flex-direction: column; gap: 10px; margin: 12px 0; }
+#simBlocks[hidden], #simSingle[hidden], #simParcCard[hidden], .request-form .field[hidden] { display: none; }
+.sim-assign { list-style: none; margin: 0; padding: 0; }
+.sim-assign li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px dashed var(--line); font-size: 0.85rem; }
+.sim-assign select { width: auto; }
+.sim-block { min-width: 0; margin: 0; padding: 10px 12px 12px; border: 1px solid var(--line); border-radius: 8px; }
+.sim-block legend { padding: 0 6px; font-weight: 600; color: var(--accent); }
+.sim-block-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; align-items: end; }
+.sim-block-res { margin: 10px 0 8px; font-size: 0.82rem; color: var(--muted); }
+#simGenerate { width: 100%; }
+.req-panel .request-form .field.wide { grid-column: 1 / -1; }
+.req-panel .request-form textarea { width: 100%; resize: vertical; font: inherit; }
+/* Com blocos o simulador fica alto: deixa de ser fixo para não cortar o conteúdo. */
+.tool-panel:has(#simBlockMode:checked) { position: static; }
+/* #endregion */
+.req-panel .request-form input:disabled { opacity: .45; }

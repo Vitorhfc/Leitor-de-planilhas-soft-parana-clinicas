@@ -8,6 +8,7 @@ import { initPrintSim } from './printSim.js';
 import { initRecords } from './records.js';
 import { initRequests } from './requests.js';
 import { initSim } from './scriptBuilder.js';
+import { initSimRequest } from './simrequest.js';
 import { initSendLog } from './sendlog.js';
 import { attachWelcome, failImport, importSheet, initialParse, restoreSavedSheet, startManualPaste } from './sheet-data.js';
 import { initSheetsSync } from './sheet-sync-controller.js';
@@ -15,12 +16,12 @@ import { initSortControls } from './sort-controls.js';
 import { initViewer } from './viewer.js';
 import { initWelcome } from './welcome.js';
 
-function init() {
+async function init() {
   initThemeAndCollapsibles();
   initDialogs();
   initSortControls();
   loadPreferences();
-  const restored = restoreSavedSheet();
+  const restored = await restoreSavedSheet();
 
   initSendLog();
   initRecords(() => setTab('registro'));
@@ -28,6 +29,7 @@ function init() {
   initRequests();
   initSim();
   initPrintSim();
+  initSimRequest();
   initCounters();
   initViewer(onFiltersChanged, pickClient);
 
