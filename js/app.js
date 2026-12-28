@@ -6,6 +6,7 @@ import { initImporter } from './importer.js';
 import { bindPreferenceEvents, initThemeAndCollapsibles, loadPreferences } from './preferences-controller.js';
 import { initPrintSim } from './printSim.js';
 import { initRecords } from './records.js';
+import { initReturns } from './retorno.js';
 import { initRequests } from './requests.js';
 import { initSim } from './scriptBuilder.js';
 import { initSimRequest } from './simrequest.js';
@@ -45,6 +46,7 @@ async function init() {
   bindEvents();
   bindPreferenceEvents();
   initialParse(restored);
+  initReturns(pickClient);
 }
 
 init();

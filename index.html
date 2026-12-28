@@ -10,6 +10,7 @@
   <link rel="stylesheet"
     href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
   <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/retorno.css">
   <link rel="stylesheet" href="css/sendlog.css"><!-- Linha para adicionar o ícone na aba do navegador -->
   <link rel="icon" type="image/png" href="img/sheet.png">
 </head>
@@ -257,6 +258,11 @@
                         <path
                           d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" />
                       </svg><span class="ph-count" hidden></span></button>
+                    <button type="button" class="icon-btn" id="btnReturn" title="Agendar retorno"
+                      aria-label="Agendar retorno"><svg viewBox="0 0 24 24" aria-hidden="true">
+                        <circle cx="12" cy="13" r="8" />
+                        <path d="M12 9v4l3 2M5 3 2 6M22 6l-3-3" />
+                      </svg></button>
                   </div>
                 </div>
               </div>
@@ -1060,6 +1066,27 @@
       </footer>
     </div>
   </div>
+
+  <dialog class="dlg" id="returnDlg" aria-labelledby="returnTitle">
+    <div class="dlg-card">
+      <header class="dlg-h">
+        <div>
+          <h2 id="returnTitle">Agendar retorno</h2>
+          <p class="dlg-sub" id="retClient"></p>
+        </div>
+        <button type="button" class="dlg-close" data-dialog-close aria-label="Fechar"><svg viewBox="0 0 24 24"
+            aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button>
+      </header>
+      <div class="ret-body">
+        <div class="field"><label class="lbl" for="retWhen">Data e horário</label><input type="datetime-local"
+            id="retWhen"></div>
+        <button type="button" class="btn primary" id="retSave">Agendar</button>
+        <p class="dlg-sub">O aviso aparece 2 minutos antes, com a página aberta. Fica salvo só neste navegador.</p>
+        <p class="dlg-sub" id="retEmpty">Nenhum retorno agendado.</p>
+        <ul class="ret-list" id="retList"></ul>
+      </div>
+    </div>
+  </dialog>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <script type="module" src="js/app.js"></script>
