@@ -670,6 +670,13 @@
             </label>
           </div>
         </section>
+        <section class="dlg-sec" aria-labelledby="prefKeys">
+          <h3 id="prefKeys">Atalhos de teclado</h3>
+          <p class="shortcut-help">Clique no atalho e pressione a nova tecla. Delete remove, Esc cancela.
+            Os atalhos ficam pausados enquanto você digita em um campo.</p>
+          <div class="shortcut-list" id="shortcutList"></div>
+          <button type="button" class="btn sm" id="shortcutReset">Restaurar padrão</button>
+        </section>
         <section class="dlg-sec" aria-labelledby="prefNeg">
           <h3 id="prefNeg">Regras de negociação</h3>
           <div class="neg-settings" role="group" aria-label="Regras de negociação">
@@ -1124,6 +1131,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <script type="module" src="js/app.js"></script>
   <script type="module" src="js/quickgen.js"></script>
+  <script type="module" src="js/shortcuts.js"></script>
 </body>
 
 </html>

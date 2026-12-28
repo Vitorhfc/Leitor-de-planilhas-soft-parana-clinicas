@@ -322,3 +322,10 @@ body:has(dialog[open]) { overflow: hidden; }
 
 .dlg-note.is-error { color: var(--late); }
 #cloudList:empty { display: none; }
+
+/* Atalhos de teclado */
+.shortcut-help { margin: 0 0 10px; font-size: 0.78rem; color: var(--muted); }
+.shortcut-list { border: 1px solid var(--line); border-radius: 10px; margin-bottom: 10px; }
+.shortcut-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 14px; font-size: 0.92rem; font-weight: 600; }
+.shortcut-row + .shortcut-row { border-top: 1px solid var(--line); }
+.shortcut-key { min-width: 130px; justify-content: center; }
