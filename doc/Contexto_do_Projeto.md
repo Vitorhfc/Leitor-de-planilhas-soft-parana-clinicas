@@ -436,6 +436,12 @@ SPC-LeitorPlanilha/
      * Status possíveis por item em `res.resultados`: `GRAVADO`, `ERRO`, `NAO_ENCONTRADO`, `AMBIGUO`, `DUPLICADO_PAYLOAD`, `SEM_DADOS`.
      * Sem reenvio automático ou fallback `no-cors` em `GRAVAR` para evitar duplicidade.
 
+### 9.3. Download de aba do Google Sheets (`js/cloudimport.js`)
+* Usa o link e o token da planilha externa (`rc-external-url`, `rc-external-token`) via `callExternalApi`, sem registrar no histórico de envios.
+* `LISTAR_ABAS` → `{ planilhaNome, abas: [{ nome, linhas, colunas }] }` (apenas abas visíveis).
+* `BAIXAR_ABA` com `aba` → `{ linhas: string[][] }` (valores exibidos). Convertido em TSV e entregue a `importSheet` somente se houver clientes.
+* Interface: `#btnCloud`, `#wCloud` e modal `#cloudDlg`. Backend: `Leitura.gs` (fora deste repositório).
+
 ---
 
 ## 10. Configurações e Dependências
@@ -538,3 +544,4 @@ SPC-LeitorPlanilha/
 | 2026-12-15 | Criação inicial completa do `Contexto_do_Projeto.md` na raiz do projeto a partir da análise integral do repositório `SPC-LeitorPlanilha.zip`. | Todos os 39 arquivos extraídos do ZIP (`index.html`, 15 arquivos em `css/`, 20 arquivos em `js/`, `doc/contexto_projeto.md` e inventário de `img/`). |
 | 2026-12-15 | Botão `#quickGenerate` ("Gerar registros") entre Anterior e Próximo cliente, atalho do `#generateRecords`; opção `#showQuickGen` em Preferências (`rc-botao-gerar-rapido`); novo `js/quickgen.js`. | `index.html`, `css/modules.css`, `js/quickgen.js`. |
 | 2026-12-15 | Aba Clientes: botão de ícone "localizar cliente aberto" (`#locateClient`) e botão próprio para limpar a busca (`#clientSearchClear`, substitui o "x" nativo). Documentados em 5.1 e `queue.js`. | `index.html`, `js/queue.js`, `css/modules.css`. |
+| 2026-12-28 | Download de aba do Google Sheets (`LISTAR_ABAS`/`BAIXAR_ABA`); novo `js/cloudimport.js` (seção 9.3). | `index.html`, `js/app.js`, `js/cloudimport.js`, `css/modules.css`, `css/dialog.css`. |

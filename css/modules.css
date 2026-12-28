@@ -138,6 +138,7 @@
 /* #endregion */
 /* #region Reorganização da tela: barra da planilha, abas, popover e ajustes da lateral */
 .sheetbar .btn { white-space: nowrap; padding-inline: 8px; }
+.sheetbar .sheetbar-wide { grid-column: 1 / -1; }
 .sheet-top { display: flex; flex-direction: column; gap: 8px; }
 .sheetbar { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .sheet-top .status-row:has(.status:empty):has(.spinner[hidden]) { display: none; }

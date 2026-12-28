@@ -1,5 +1,6 @@
 import { bindEvents, initDialogs } from './app-events.js';
 import { setTab } from './client-renderer.js';
+import { initCloudImport } from './cloudimport.js';
 import { pickClient, onFiltersChanged } from './client-controller.js';
 import { initCounters } from './counters.js';
 import { initImporter } from './importer.js';
@@ -27,6 +28,7 @@ async function init() {
   initSendLog();
   initRecords(() => setTab('registro'));
   initSheetsSync();
+  initCloudImport();
   initRequests();
   initSim();
   initPrintSim();

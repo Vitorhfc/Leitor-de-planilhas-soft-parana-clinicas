@@ -85,6 +85,7 @@
               <div class="w-bar" aria-hidden="true"><i></i></div>
               <button type="button" class="w-pick" id="wPick">Escolher arquivo</button>
               <button type="button" class="w-skip" id="wSkip">ou colar as linhas copiadas da planilha</button>
+              <button type="button" class="w-skip" id="wCloud">ou baixar uma aba do Google Sheets</button>
             </div>
           </div>
         </div>
@@ -139,6 +140,7 @@
             <button type="button" class="btn" id="btnView" disabled>Ver tabela</button>
             <button type="button" class="btn" id="btnImport">Importar</button>
             <button type="button" class="btn" id="btnClear">Limpar</button>
+            <button type="button" class="btn sheetbar-wide" id="btnCloud">Baixar do Google Sheets</button>
             <input type="file" id="fileInput" accept=".xlsx,.xlsm,.xls,.csv,.tsv,.txt" hidden>
           </div>
           <div class="status-row"><span class="spinner" id="spinner" hidden role="status"
@@ -819,6 +821,37 @@
       <footer class="dlg-f">
         <button type="button" class="btn" id="sheetsClearUrl">Remover / Desativar</button>
         <button type="button" class="btn primary" id="sheetsSaveUrl">Salvar</button>
+      </footer>
+    </div>
+  </dialog>
+
+  <!-- Modal: Baixar aba do Google Sheets -->
+  <dialog class="dlg" id="cloudDlg" aria-labelledby="cloudTitle">
+    <div class="dlg-card">
+      <header class="dlg-h">
+        <div class="dlg-title">
+          <span class="dlg-ico" aria-hidden="true"><svg viewBox="0 0 24 24">
+              <path d="M3 5h18v14H3zM3 10h18M9 10v9" />
+            </svg></span>
+          <div>
+            <h2 id="cloudTitle">Baixar do Google Sheets</h2>
+            <p class="dlg-sub">Escolha a aba que deve ser lida.</p>
+          </div>
+        </div>
+        <button type="button" class="dlg-close" data-dialog-close aria-label="Fechar" title="Fechar (Esc)"><svg
+            viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M6 6l12 12M18 6 6 18" />
+          </svg></button>
+      </header>
+      <div class="dlg-body">
+        <section class="dlg-sec">
+          <p class="dlg-note sub" id="cloudMsg" role="status" aria-live="polite"></p>
+          <div class="opt-list" id="cloudList" role="radiogroup" aria-labelledby="cloudTitle"></div>
+        </section>
+      </div>
+      <footer class="dlg-f">
+        <button type="button" class="btn" data-dialog-close>Cancelar</button>
+        <button type="button" class="btn primary" id="cloudOk">Baixar esta aba</button>
       </footer>
     </div>
   </dialog>

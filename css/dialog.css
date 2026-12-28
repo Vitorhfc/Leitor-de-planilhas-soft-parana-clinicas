@@ -319,3 +319,6 @@ body:has(dialog[open]) { overflow: hidden; }
   .sync-grid { grid-template-columns: minmax(0, 1fr); }
 }
 /* #endregion */
+
+.dlg-note.is-error { color: var(--late); }
+#cloudList:empty { display: none; }
